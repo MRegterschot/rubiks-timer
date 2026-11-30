@@ -764,6 +764,9 @@ async function shareSolve(s, btn) {
     }
   } catch { /* share sheet dismissed */ }
 }
+let solveSort = localStorage.getItem('solve-sort') === 'fastest' ? 'fastest' : 'newest';
+$('solve-sort').value = solveSort;
+$('solve-sort').onchange = (e) => { solveSort = e.target.value; localStorage.setItem('solve-sort', solveSort); render(); };
 function render() {
   if (isTrain()) renderTrainer();
   else {
@@ -776,8 +779,12 @@ function render() {
   ul.innerHTML = '';
   const pb = isTrain() ? null : bestSolve();
   // Session dividers above the newest solve of each session
-  const starts = new Map(isTrain() ? [] : sessionsOf(solves).map((ss) => [ss.solves[0], ss]));
-  solves.forEach((s, i) => {
+  const byFastest = solveSort === 'fastest';
+  const starts = new Map(isTrain() || byFastest ? [] : sessionsOf(solves).map((ss) => [ss.solves[0], ss]));
+  const shown = byFastest
+    ? solves.map((s, i) => [s, i]).sort((a, b) => (eff(a[0]) ?? Infinity) - (eff(b[0]) ?? Infinity) || a[1] - b[1])
+    : solves.map((s, i) => [s, i]);
+  shown.forEach(([s, i]) => {
     const ss = starts.get(s);
     if (ss) {
       const x = sessionSummary(ss, mode);

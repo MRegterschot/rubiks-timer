@@ -13,11 +13,15 @@ const TRAIN = new Set(['oll2', 'pll2', 'oll', 'pll']);
 let trainSet = TRAIN.has(localStorage.getItem('train-set')) ? localStorage.getItem('train-set') : 'pll';
 // Other cube sizes: mode id -> cube size. They share the 3×3 timer, inspection and stats.
 const SIZES = { 222: 2, 444: 4, 555: 5, 666: 6, 777: 7 };
+// 3×3 parts (cross, F2L, OLL) are timed like 3×3 on a normal 3×3 scramble but get their own solves and leaderboard
+const PARTS = { cross: 'White cross', f2l: 'F2L', ollstep: 'OLL' };
+const PART_HASH = { '#cross': 'cross', '#f2l': 'f2l', '#oll-step': 'ollstep' };
+const PART_TAB_HASH = { cross: '#cross', f2l: '#f2l', ollstep: '#oll-step' };
 const SIZE_HASH = { '#2x2': '222', '#4x4': '444', '#5x5': '555', '#6x6': '666', '#7x7': '777' };
 const SIZE_TAB_HASH = { 222: '#2x2', 444: '#4x4', 555: '#5x5', 666: '#6x6', 777: '#7x7' };
-let mode = { '#bld': 'bld', '#train': trainSet, ...SIZE_HASH }[location.hash] || '333';
+let mode = { '#bld': 'bld', '#train': trainSet, ...SIZE_HASH, ...PART_HASH }[location.hash] || '333';
 const isTrain = () => TRAIN.has(mode);
-const MODE_LABEL = { 222: '2×2', 333: '3×3', 444: '4×4', 555: '5×5', 666: '6×6', 777: '7×7', bld: 'blindfolded', pll: 'PLL trainer', oll: 'OLL trainer', pll2: '2-look PLL trainer', oll2: '2-look OLL trainer' };
+const MODE_LABEL = { 222: '2×2', 333: '3×3', 444: '4×4', 555: '5×5', 666: '6×6', 777: '7×7', bld: 'blindfolded', cross: 'white cross', f2l: 'F2L', ollstep: 'OLL', pll: 'PLL trainer', oll: 'OLL trainer', pll2: '2-look PLL trainer', oll2: '2-look OLL trainer' };
 let solves = [];
 let scramble = '';
 let state = 'idle'; // idle | holding | ready | inspecting | running | stopped
@@ -745,7 +749,7 @@ function solveItem(s, n, isPb) {
   return li;
 }
 // Share any solve: time, scramble and (for trainer solves) the case
-const MODE_NAMES = { 222: '2×2', 333: '3×3', 444: '4×4', 555: '5×5', 666: '6×6', 777: '7×7', bld: 'Blindfolded', oll2: '2-look OLL', pll2: '2-look PLL', oll: 'OLL', pll: 'PLL' };
+const MODE_NAMES = { 222: '2×2', 333: '3×3', 444: '4×4', 555: '5×5', 666: '6×6', 777: '7×7', bld: 'Blindfolded', cross: 'White cross', f2l: 'F2L', ollstep: 'OLL', oll2: '2-look OLL', pll2: '2-look PLL', oll: 'OLL', pll: 'PLL' };
 function solveShareText(s) {
   const c = s.case_id && caseById(s.mode, s.case_id);
   const when = `${fmtDate(s.created_at)}`;
@@ -1020,7 +1024,7 @@ const setState = (s) => {
   pinTimer(['holding', 'ready', 'inspecting', 'running'].includes(s));
   timerEl.className = { holding: 'holding', ready: 'ready', inspecting: 'inspecting', running: 'running' }[s] || '';
 };
-const useInspection = () => (mode === '333' || !!SIZES[mode]) && $('inspection').checked;
+const useInspection = () => (mode === '333' || !!SIZES[mode] || !!PARTS[mode]) && $('inspection').checked;
 // BLD memo phase: the memo card stays usable so letters can be written and read before executing
 function setMemoPhase(on) {
   if (on) document.body.dataset.phase = 'memo';
@@ -1287,12 +1291,12 @@ function setMode(m) {
   if (m === 'train') m = trainSet;
   if (m !== '333' && challenge) { challenge = null; showBanner(); }
   mode = m;
-  const tab = isTrain() ? 'train' : (m in SIZE_TAB_HASH ? '333' : m);
+  const tab = isTrain() ? 'train' : (m in SIZE_TAB_HASH || m in PARTS ? '333' : m);
   document.body.dataset.mode = m;
   const sizeSel = $('size-select');
-  if (sizeSel && /^[2-7]{3}$/.test(m)) sizeSel.value = m;
+  if (sizeSel && (/^[2-7]{3}$/.test(m) || m in PARTS)) sizeSel.value = m;
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === tab)));
-  history.replaceState(null, '', { bld: '#bld', train: '#train', ...SIZE_TAB_HASH }[m in SIZE_TAB_HASH ? m : tab] || location.pathname);
+  history.replaceState(null, '', { bld: '#bld', train: '#train', ...SIZE_TAB_HASH, ...PART_TAB_HASH }[m in SIZE_TAB_HASH || m in PARTS ? m : tab] || location.pathname);
   timerEl.textContent = '0.00';
   setSplit('');
   $('train-last').hidden = true;
@@ -1303,14 +1307,14 @@ function setMode(m) {
   else { solves = guestSolves[m] || []; render(); }
 }
 document.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
-if (/^[2-7]{3}$/.test(mode)) $('size-select').value = mode;
+if (/^[2-7]{3}$/.test(mode) || mode in PARTS) $('size-select').value = mode;
 $('size-select').onchange = (e) => {
   const prev = mode;
   setMode(e.target.value);
   if (mode !== e.target.value) e.target.value = prev; // blocked while timing
   e.target.blur();
 };
-const modeFromHash = () => ({ '#bld': 'bld', '#leaderboard': 'board', '#notation': 'notation', '#train': 'train', ...SIZE_HASH })[location.hash] || '333';
+const modeFromHash = () => ({ '#bld': 'bld', '#leaderboard': 'board', '#notation': 'notation', '#train': 'train', ...SIZE_HASH, ...PART_HASH })[location.hash] || '333';
 window.addEventListener('hashchange', () => {
   if (applyRaceLink() || applyDailyLink()) return;
   setMode(modeFromHash());
@@ -1668,6 +1672,9 @@ function applyRaceLink() {
 // ---------- leaderboard & profiles ----------
 const CATS = {
   333: [['single', 'Single'], ['ao5', 'ao5'], ['ao12', 'ao12']],
+  cross: [['single', 'Single'], ['ao5', 'ao5'], ['ao12', 'ao12']],
+  f2l: [['single', 'Single'], ['ao5', 'ao5'], ['ao12', 'ao12']],
+  ollstep: [['single', 'Single'], ['ao5', 'ao5'], ['ao12', 'ao12']],
   bld: [['single', 'Single'], ['mo3', 'mo3'], ['success', 'Success rate']],
 };
 let boardEvent = '333';

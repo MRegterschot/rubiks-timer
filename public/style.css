@@ -143,7 +143,10 @@ button.on { background: var(--o); border-color: var(--o); color: #1a0d00; font-w
 button.danger:hover { border-color: var(--r); color: var(--r); background: color-mix(in srgb, var(--r) 10%, transparent); }
 
 .size-pick { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; color: var(--dim); font-size: .85rem; }
-.size-pick select { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; font: inherit; cursor: pointer; }
+.size-pick select, #solve-sort { appearance: none; -webkit-appearance: none; color-scheme: dark; background-color: var(--glass); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%238b91a5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 6px 30px 6px 12px; font: inherit; cursor: pointer; transition: background-color .2s, border-color .2s; }
+.size-pick select:hover, #solve-sort:hover { background-color: var(--glass-hi); }
+.size-pick select:focus-visible, #solve-sort:focus-visible { outline: none; border-color: rgba(255,255,255,.28); }
+.size-pick select option, #solve-sort option { background: #12141b; color: var(--text); }
 /* Mode tabs */
 body:not([data-mode="bld"]) .only-bld, body:not(:is([data-mode="333"], [data-mode="222"], [data-mode="444"], [data-mode="555"], [data-mode="666"], [data-mode="777"], [data-mode="cross"], [data-mode="f2l"], [data-mode="ollstep"])) .only-333 { display: none !important; }
 body:not(:is([data-mode="pll"], [data-mode="oll"], [data-mode="pll2"], [data-mode="oll2"])) .only-train, body:is([data-mode="pll"], [data-mode="oll"], [data-mode="pll2"], [data-mode="oll2"]) .no-train { display: none !important; }

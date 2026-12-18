@@ -230,6 +230,7 @@
           <button type="button" data-how="drill" aria-selected="true">Drill</button>
         </div>
         <button id="train-pick" type="button" aria-expanded="false">Choose cases</button>
+        <button id="train-disguise" type="button" class="only-oll" aria-pressed="false" title="Build the setup from other algs, so it doesn't give the case away">Disguised setups</button>
       </div>
       <div id="train-cases" class="train-cases" hidden>
         <div class="train-cases-head"><span id="train-count"></span><button id="train-all" type="button">All</button><button id="train-none" type="button">None</button><button id="train-slow" type="button">Slowest 5</button></div>
@@ -237,7 +238,7 @@
       </div>
       <p class="train-help cross-help">Scramble with white on top and green in front, then solve only the white cross. Solutions have white on the bottom: <b>z2</b> means turn the whole cube over sideways, keeping green in front. After a correct cross you don't need to solve the rest: turn white back to the top and do the next scramble. Something went wrong? Solve the whole cube and press <b>Start from solved</b>.</p>
       <section id="learn" class="learn" aria-live="polite"></section>
-      <p class="train-help alg-help">Apply the setup to a solved cube (white top, green front), then solve the case like a normal solve. The solve line is the alg for this case, including the AUFs. Slower and new cases come up more often.</p>
+      <p class="train-help alg-help">Apply the setup to a solved cube (white top, green front), then solve the case like a normal solve. The solve line is the alg for this case, including the AUFs. Slower and new cases come up more often.<span class="disguise-help"> <b>Disguised setups</b> are built from other algs, so the setup doesn't give the case away. After the OLL the cube isn't solved yet: stop the timer once the top is yellow, then finish with the PLL on the solve line.</span></p>
     </section>
 
     <label class="size-pick only-333 chrome">

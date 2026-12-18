@@ -561,6 +561,7 @@ body.challenge-active #new-scramble, body:not([data-mode="wcross"]) #cross-resta
 #scramble + .mv .mv-move > span:only-child { max-width: 260px; }
 
 /* Learn mode (2-look sets): a lesson replaces the timer, setup line and solve list */
+body:not(:is([data-mode="oll2"], [data-mode="oll"])) .only-oll, body:not([data-disguise]) .disguise-help,
 body:not(:is([data-mode="oll2"], [data-mode="pll2"])) .only-2look, body:not([data-learn]) #learn { display: none !important; }
 body[data-learn] :is(#scramble, .scr-btns, #train-sol, .stage, #train-last, #train-stats, .solves, #train-pick, #train-cases, .alg-help) { display: none !important; }
 #train-how { margin-left: auto; }
@@ -596,6 +597,7 @@ body[data-learn] :is(#scramble, .scr-btns, #train-sol, .stage, #train-last, #tra
 .ln-label { display: flex; justify-content: space-between; color: var(--dim); font-size: .72rem; text-transform: uppercase; letter-spacing: .14em; margin: 4px 0 8px !important; }
 .ln-label span { letter-spacing: .06em; color: var(--y); }
 .ln-alg span.grp:not(:first-child) { margin-left: 12px; }
+.ln-then { font-style: normal; align-self: center; margin: 0 4px 0 12px; font-size: .7rem; text-transform: uppercase; letter-spacing: .14em; color: var(--dim); }
 #learn .alg span[data-f="U"] { --c: var(--y); } #learn .alg span[data-f="D"] { --c: var(--w); } #learn .alg span[data-f="B"] { --c: var(--b); }
 #learn .alg span[data-f="R"], #learn .alg span[data-f="r"] { --c: var(--o); } #learn .alg span[data-f="L"] { --c: var(--r); } #learn .alg span[data-f="f"] { --c: var(--g); }
 #learn .mv { margin-left: 0; }

@@ -239,6 +239,85 @@ const Cube = (() => {
     return `<svg class="ll" viewBox="0 0 ${w} ${w}" width="${size}" height="${size}" aria-hidden="true">${g}</svg>`;
   }
 
+  // ---------- disguised OLL setups ----------
+  // The plain setup is the alg backwards, which gives the case away (Sune and Antisune are each other's setups).
+  // A disguised setup chains two or three other last-layer algs that happen to give the same OLL case; the cube is
+  // then finished with the case's alg plus a PLL.
+  // A permutation P (the state an alg makes from solved) applies that alg to any state s: s'[j] = s[P[j]].
+  const compose = (s, P) => P.map((i) => s[i]);
+  const isSolved = (s) => s.every((x, i) => x === i);
+  const AUFS = ['', 'U', 'U2', "U'"].map((m) => apply(solved(), m));
+  const LL = [...Array(9).keys(), ...['F', 'R', 'B', 'L'].flatMap((f) => [0, 1, 2].map((c) => at(f, 0, c)))];
+  const ORIENTED = LL.map((_, i) => (i < 9 ? 1 : 0)).join('');
+  // Which last-layer stickers show the top colour, read the same whichever way the top is turned
+  const ollKey = (s) => LL.map((i) => (s[i] < 9 ? 1 : 0)).join('');
+  const ollCase = (s) => AUFS.map((A) => ollKey(compose(s, A))).sort()[0];
+  const MIN_DISGUISE = 14;
+  const algPerm = (moves) => apply(solved(), fmtMoves(moves));
+  const pools = new Map();
+  function llPool(algs) {
+    const k = algs.join('|');
+    if (!pools.has(k)) {
+      pools.set(k, algs.flatMap((a) => {
+        const fwd = faceMoves(a);
+        return [fwd, invert(fwd)].map((mv) => { const P = algPerm(mv); return { mv, P, oll: ollCase(P) }; });
+      }));
+    }
+    return pools.get(k);
+  }
+  // A longer setup for the case alg solves, built from the algs in pool (none of which solve that same case).
+  // Returns { setup, state } or null if nothing turned up.
+  function disguise(alg, pool, rnd = Math.random) {
+    const want = ollCase(algPerm(invert(faceMoves(alg)))), use = llPool(pool).filter((x) => x.oll !== want);
+    const r4 = () => Math.floor(rnd() * 4);
+    for (let n = 2; n <= 3; n++) {
+      for (let t = 0; t < 5000; t++) {
+        let s = solved();
+        const moves = [];
+        for (let i = 0; i < n; i++) {
+          const a = r4(), x = use[Math.floor(rnd() * use.length)];
+          s = compose(compose(s, AUFS[a]), x.P);
+          moves.push(['U', a], ...x.mv);
+        }
+        if (ollCase(s) !== want) continue;
+        const post = r4();
+        moves.push(['U', post]);
+        const setup = simplify(moves);
+        if (setup.length < MIN_DISGUISE) continue; // the algs mostly cancelled out
+        return { setup: fmtMoves(setup), state: compose(s, AUFS[post]) };
+      }
+    }
+    return null;
+  }
+  // How to finish a disguised setup: alg with the U turn that lines the case up (aligned when none is needed), then
+  // the PLL from plls ([name, alg]) with its U turns, or only a U turn (name null), or nothing (pll '').
+  function finish(state, alg, plls) {
+    const A = algPerm(faceMoves(alg)), U = { U: 1, U2: 2, "U2'": 2, "U'": 3 }, fmt = (k) => ['', 'U', 'U2', "U'"][k % 4];
+    const k = [0, 1, 2, 3].find((i) => ollKey(compose(compose(state, AUFS[i]), A)) === ORIENTED);
+    if (k === undefined) return null;
+    const after = compose(compose(state, AUFS[k]), A);
+    // The alg's own trailing U turn moves over to the PLL's lead-in, so the two don't follow each other
+    const toks = solution(alg, 0, (4 - k) % 4).split(' ');
+    let lead = U[toks.at(-1)] && toks.length > 1 ? U[toks.pop()] : 0;
+    const oll = toks.join(' '), wrap = (head, mid, tail) => [fmt(head), ...mid, fmt(tail)].filter(Boolean).join(' ');
+    for (let b = 0; b < 4; b++) if (isSolved(compose(after, AUFS[b]))) return { oll, aligned: !k, name: null, pll: fmt(lead + b) };
+    for (const [name, p] of plls) {
+      const P = algPerm(faceMoves(p));
+      for (let a = 0; a < 4; a++) {
+        const mid = compose(compose(after, AUFS[a]), P);
+        for (let b = 0; b < 4; b++) {
+          if (!isSolved(compose(mid, AUFS[b]))) continue;
+          const t = p.trim().split(/\s+/);
+          let head = lead + a, tail = b;
+          if (U[t[0]]) head += U[t.shift()];
+          if (U[t.at(-1)]) tail += U[t.pop()];
+          return { oll, aligned: !k, name, pll: wrap(head, t, tail) };
+        }
+      }
+    }
+    return null;
+  }
+
   // ---------- 3D view ----------
   const REAL = { U: 'var(--w)', D: 'var(--y)', F: 'var(--g)', B: 'var(--b)', R: 'var(--r)', L: 'var(--o)' };
   const add = (a, b) => a.map((v, i) => v + b[i]);
@@ -314,6 +393,6 @@ const Cube = (() => {
     return `<svg class="cube3d" viewBox="${r2(x0)} ${r2(y0)} ${r2(w)} ${r2(h)}" width="${size}" height="${Math.round((size * h) / w)}" role="img" aria-label="${back ? 'Back of the cube' : 'Cube'}">${g}</svg>`;
   }
 
-  return { cubeSvg, solved, apply, faceMoves, fmtMoves, invert, simplify, setup, solution, memo, memoSolves, crossLength, crossSolution, llSvg, colorOf, at };
+  return { cubeSvg, solved, apply, faceMoves, fmtMoves, invert, simplify, setup, solution, disguise, finish, memo, memoSolves, crossLength, crossSolution, llSvg, colorOf, at };
 })();
 if (typeof module !== 'undefined') module.exports = Cube;

@@ -130,13 +130,13 @@ function newScramble() {
     hideCrossSolution();
   } else if (isTrain()) {
     const [id, , alg] = pickCase();
-    const pre = Math.floor(Math.random() * 4), post = Math.floor(Math.random() * 4);
+    const pre = Math.floor(Math.random() * 4), post = Math.floor(Math.random() * 4), dis = disguisedCase(mode, alg);
     trainCase = id;
-    scramble = Cube.setup(alg, pre, post);
-    label = '<em class="scr-label">Setup</em>';
+    scramble = dis ? dis.setup : Cube.setup(alg, pre, post);
+    label = `<em class="scr-label">${dis ? 'Disguised setup' : 'Setup'}</em>`;
     const sol = $('train-sol');
     sol.dataset.start = scramble;
-    sol.innerHTML = '<em class="scr-label">Solve</em>' + chips(Cube.solution(alg, pre, post));
+    sol.innerHTML = '<em class="scr-label">Solve</em>' + (dis ? chips(dis.oll) + finishChips(dis, 'scr-label') : chips(Cube.solution(alg, pre, post)));
   } else scramble = SIZES[mode] ? genSizeScramble(SIZES[mode]) : genScramble();
   $('scramble').innerHTML = label + chips(scramble);
   hideMemoResult();
@@ -636,6 +636,35 @@ $('train-sol').onclick = (e) => {
 
 // ---------- alg trainer ----------
 const caseById = (set, id) => ALGS[set].find((c) => c[0] === id);
+// Disguised OLL setups: built from other OLL and PLL algs, so the setup doesn't give the case away (the plain setup is
+// the alg backwards). They only make the OLL case, so after the alg a PLL finishes the cube.
+const DISGUISE_SETS = new Set(['oll', 'oll2']);
+const DISGUISE_POOL = [...ALGS.oll, ...ALGS.pll].map((c) => c[2]);
+const FINISH_PLLS = ALGS.pll.map((c) => [c[1], c[2]]);
+let disguiseOn = localStorage.getItem('train-disguise') === '1';
+// { setup, oll, pre, aligned, name, pll } or null for a plain setup
+function disguisedCase(set, alg) {
+  if (!disguiseOn || !DISGUISE_SETS.has(set)) return null;
+  const d = Cube.disguise(alg, DISGUISE_POOL), f = d && Cube.finish(d.state, alg, FINISH_PLLS);
+  return f ? { setup: d.setup, ...f } : null;
+}
+// The PLL that finishes a disguised case, as chips after a label (nothing when the alg already solves the cube)
+const finishText = (dis) => (dis.name ? `then ${dis.name} perm` : 'then');
+const finishChips = (dis, cls) => (dis.pll ? `<em class="${cls}">${finishText(dis)}</em>` + chips(dis.pll) : '');
+function syncDisguise() {
+  document.body.toggleAttribute('data-disguise', disguiseOn && DISGUISE_SETS.has(mode));
+  $('train-disguise').classList.toggle('on', disguiseOn);
+  $('train-disguise').setAttribute('aria-pressed', String(disguiseOn));
+}
+$('train-disguise').onclick = (e) => {
+  e.target.blur();
+  if (state !== 'idle' && state !== 'stopped') return;
+  disguiseOn = !disguiseOn;
+  localStorage.setItem('train-disguise', disguiseOn ? '1' : '0');
+  syncDisguise();
+  closeViewer();
+  if (learning()) { if (lesson && lesson.lv >= 3 && !lesson.picked) pickLesson(lesson); learnV++; render(); } else newScramble();
+};
 const diagrams = new Map();
 function caseSvg(set, id, size) {
   if (set === 'wcross') return `<i class="cross-n" style="--s:${size}px">${id}</i>`;
@@ -757,7 +786,7 @@ let learnBoth = localStorage.getItem('learn-both') === '1';
 const learning = () => learnOn && !!LEARN[mode];
 const scopeSets = () => (learnBoth ? Object.keys(LEARN) : [mode]);
 const learnProg = {};
-let lesson = null; // { set, id, lv, pre, post, setup, picked, peeked, oops }
+let lesson = null; // { set, id, lv, pre, post, dis (disguised setup or null), setup, picked, peeked, oops }
 let learnLast = ''; // set:id of the previous lesson, so the same case doesn't come twice in a row
 let learnFlash = null; // { ok, text } about the previous lesson
 let learnV = 0; // bumped on every change, so a render from elsewhere (e.g. solves loading) keeps the viewer open
@@ -801,10 +830,10 @@ function pickLesson(want = null) {
   }
   const { set, id } = it, lv = lvOf(it), rnd = lv >= 3, r4 = () => (rnd ? Math.floor(Math.random() * 4) : 0);
   // Guided and from-memory cases are set up the way they're held; from level 3 on at a random angle
-  const pre = r4(), post = r4();
+  const pre = r4(), post = r4(), alg = caseById(set, id)[2], dis = rnd ? disguisedCase(set, alg) : null;
   learnLast = keyOf(it);
   saveProg(set);
-  lesson = { set, id, lv, pre, post, setup: Cube.setup(caseById(set, id)[2], pre, post), picked: null, peeked: false, oops: false };
+  lesson = { set, id, lv, pre, post, dis, setup: dis ? dis.setup : Cube.setup(alg, pre, post), picked: null, peeked: false, oops: false };
   learnV++;
 }
 function gradeLesson(ok) {
@@ -853,9 +882,18 @@ function learnSvg(set, id, size) {
 }
 // The solution as chips, a small gap between chunks; the U turns before and after line up the random angle
 function lessonMoves() {
-  const { set, id, pre, post, setup } = lesson;
-  const groups = [AUF[(4 - post) % 4], ...LEARN[set].cases[id].chunks.split('·').map((g) => g.trim()), AUF[(4 - pre) % 4]].filter(Boolean);
-  return `<div class="alg moves ln-alg" data-start="${esc(setup)}">${groups.map((g) => chips(g).replace('<span ', '<span class="grp" ')).join('')}</div>`;
+  const { set, id, pre, post, setup, dis } = lesson, chunks = LEARN[set].cases[id].chunks.split('·').map((g) => g.trim());
+  const groups = (dis ? [AUF[dis.pre], ...chunks] : [AUF[(4 - post) % 4], ...chunks, AUF[(4 - pre) % 4]]).filter(Boolean);
+  const grp = (g) => chips(g).replace('<span ', '<span class="grp" ');
+  return `<div class="alg moves ln-alg" data-start="${esc(setup)}">${groups.map(grp).join('')}${dis && dis.pll ? `<em class="ln-then">${finishText(dis)}</em>${grp(dis.pll)}` : ''}</div>`;
+}
+// After a disguised setup the case alg leaves a PLL; shown on its own while the case's moves stay hidden
+function lessonFinish() {
+  const { dis, setup } = lesson;
+  if (!dis || !dis.pll) return '';
+  const start = `${setup} ${Cube.fmtMoves(Cube.faceMoves(dis.oll))}`;
+  return `<p class="ln-label">Then finish the cube <span>${dis.name ? `${esc(dis.name)} perm` : 'U turn'}</span></p>
+    <div class="alg moves" data-start="${esc(start)}">${chips(dis.pll)}</div>`;
 }
 function renderLearn() {
   const root = $('learn');
@@ -893,12 +931,12 @@ function renderLearn() {
       <p class="ln-ask">Look at the top of your cube${set === 'pll2' ? ' and the sides of the top layer' : ''}, then pick its name.</p>
       <div class="ln-choices">${choices.map((x) => `<button type="button" data-pick="${esc(x)}">${esc(nameOf(x))}</button>`).join('')}</div>`;
   } else {
-    const right = lesson.picked === id, aligned = !lesson.post;
+    const right = lesson.picked === id, dis = lesson.dis, aligned = dis ? dis.aligned : !lesson.post;
     step = `<h3><i>2</i>${tag}${right ? `<span class="ln-yes">✓ Yes,</span> it's ${esc(name)}` : `<span class="ln-no">✗ Not ${esc(nameOf(lesson.picked))}:</span> it's ${esc(name)}`}</h3>
       ${caseBox(`<details${right ? '' : ' open'}><summary>Spot it and hold it</summary>${spot}${hold}</details>
-        <p>${aligned ? 'It is already held the right way.' : 'First turn the top layer (U) until it matches the picture.'} Then solve it from memory, and finish with a U turn if the top isn't lined up.</p>
+        <p>${aligned ? 'It is already held the right way.' : 'First turn the top layer (U) until it matches the picture.'} Then solve it from memory, ${dis ? (dis.pll ? 'and finish the cube with the moves below: the disguised setup only made the OLL case.' : 'and your cube is solved.') : 'and finish with a U turn if the top isn\'t lined up.'}</p>
         ${lv === 3 ? `<p class="ln-streak">${dots(c.streak, RECOGNIZE_STREAK)} recognised and solved in a row</p>` : ''}`)}
-      ${peeked ? lessonMoves() : ''}
+      ${peeked ? lessonMoves() : lessonFinish()}
       <div class="ln-btns">${peeked || !right ? `<button type="button" class="primary" data-ln="help">Done, next case ›</button>${peeked ? '' : '<button type="button" data-ln="peek">Show me the moves</button>'}`
         : '<button type="button" class="primary" data-ln="ok">✓ Solved it from memory</button><button type="button" data-ln="peek">Show me the moves</button>'}</div>`;
   }
@@ -922,7 +960,7 @@ function renderLearn() {
       <p>${sets.map((s) => esc(LEARN[s].intro)).join(' ')} You learn one case at a time:</p>
       <ol><li><b>Guided.</b> The moves are shown, step by step on a cube. You do it ${GUIDED_REPS} times.</li>
         <li><b>From memory.</b> The moves are hidden; you can still peek.</li>
-        <li><b>Recognize.</b> The case comes at a random angle without its name. Pick which one it is, then solve it.</li>
+        <li><b>Recognize.</b> The case comes at a random angle without its name. Pick which one it is, then solve it.${sets.includes('oll2') ? ' Turn on <b>Disguised setups</b> (top) and OLL setups are built from other algs, so they don\'t give the case away.' : ''}</li>
         <li><b>Learned.</b> It comes back now and then so you don't forget it.</li></ol>
       <p>At most ${MAX_LEARNING} cases are being learned at once: a new case is only added once one of them is learned. Mistakes send a case back a step, which is how it's meant to work.
         ${learnBoth ? 'OLL and PLL cases take turns; progress is shared with the OLL-only and PLL-only sessions.' : ''}</p>
@@ -1595,6 +1633,7 @@ function setMode(m) {
   mode = m;
   const tab = isTrain() ? 'train' : (m in SIZE_TAB_HASH || m in PARTS ? '333' : m);
   document.body.dataset.mode = m;
+  syncDisguise();
   const sizeSel = $('size-select');
   if (sizeSel && (/^[2-7]{3}$/.test(m) || m in PARTS)) sizeSel.value = m;
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === tab)));

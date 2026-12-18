@@ -219,10 +219,15 @@
     <section id="trainer" class="trainer only-train chrome">
       <div class="trainer-head">
         <div class="seg small" id="train-set">
+          <button type="button" data-set="wcross" aria-selected="false">White cross</button>
           <button type="button" data-set="oll2" aria-selected="false">2-look OLL</button>
           <button type="button" data-set="pll2" aria-selected="false">2-look PLL</button>
           <button type="button" data-set="oll" aria-selected="false">OLL</button>
           <button type="button" data-set="pll" aria-selected="true">PLL</button>
+        </div>
+        <div class="seg small only-2look" id="train-how" role="tablist" aria-label="Learn or drill">
+          <button type="button" data-how="learn" aria-selected="false">Learn</button>
+          <button type="button" data-how="drill" aria-selected="true">Drill</button>
         </div>
         <button id="train-pick" type="button" aria-expanded="false">Choose cases</button>
       </div>
@@ -230,7 +235,9 @@
         <div class="train-cases-head"><span id="train-count"></span><button id="train-all" type="button">All</button><button id="train-none" type="button">None</button><button id="train-slow" type="button">Slowest 5</button></div>
         <div id="train-grid" class="train-grid"></div>
       </div>
-      <p class="train-help">Apply the setup to a solved cube (white top, green front), then solve the case like a normal solve. The solve line is the alg for this case, including the AUFs. Slower and new cases come up more often.</p>
+      <p class="train-help cross-help">Scramble with white on top and green in front, then solve only the white cross. Solutions have white on the bottom: <b>z2</b> means turn the whole cube over sideways, keeping green in front. After a correct cross you don't need to solve the rest: turn white back to the top and do the next scramble. Something went wrong? Solve the whole cube and press <b>Start from solved</b>.</p>
+      <section id="learn" class="learn" aria-live="polite"></section>
+      <p class="train-help alg-help">Apply the setup to a solved cube (white top, green front), then solve the case like a normal solve. The solve line is the alg for this case, including the AUFs. Slower and new cases come up more often.</p>
     </section>
 
     <label class="size-pick only-333 chrome">
@@ -249,14 +256,17 @@
     </label>
 
     <div id="scramble" class="chrome moves" aria-live="polite"></div>
-    <button id="new-scramble" type="button" class="chrome" title="Generate a new scramble">↻ New scramble</button>
+    <div class="scr-btns chrome">
+      <button id="new-scramble" type="button" title="Generate a new scramble">↻ New scramble</button>
+      <button id="cross-restart" type="button" title="Made a mistake? Solve your cube and follow this scramble from the start">↺ Start from solved</button>
+    </div>
     <div id="train-sol" class="train-sol only-train chrome moves"></div>
 
     <div class="stage">
       <div id="timer" tabindex="0" role="timer" aria-label="Timer">0.00</div>
       <div class="stage-foot">
         <div id="hint" class="chrome"><span class="desk">Hold <kbd>space</kbd> or touch &amp; hold</span><span class="mob">Touch &amp; hold</span> until green, release to start<span class="only-bld"> · press once to end memo, again to stop. You can type letters during memo; <kbd>Enter</kbd> ends it</span></div>
-        <label class="switch only-333 chrome">
+        <label class="switch chrome">
           <input type="checkbox" id="inspection">
           <span class="track"><span class="knob"></span></span>
           <span class="label">15s inspection</span>

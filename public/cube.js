@@ -154,18 +154,76 @@ const Cube = (() => {
     return Object.values(LETTER[type]).every((s) => pieceSolved(state, s));
   }
 
+  // ---------- white cross solver ----------
+  // Where each white edge's white sticker is fixes both its place and its flip, so four numbers (0-23, one per edge)
+  // describe a cross. That's only 190,080 positions: a breadth-first search from solved gives every exact distance.
+  const EDGES = STICKERS.map((_, i) => i).filter((i) => (i % 9) % 2 === 1);
+  const CROSS_HOME = [1, 3, 5, 7].map((i) => EDGES.indexOf(i)); // the U face's edge stickers
+  const TURNS = [...FACES].flatMap((f) => [1, 2, 3].map((k) => {
+    const to = perm(NORMAL[f], [1]);
+    return { tok: fmtMoves([[f, k]]), to: EDGES.map((i) => { for (let n = 0; n < k; n++) i = to[i]; return EDGES.indexOf(i); }) };
+  }));
+  const TURN_BY_TOK = new Map(TURNS.map((t) => [t.tok, t]));
+  const packCross = (c) => ((c[0] * 24 + c[1]) * 24 + c[2]) * 24 + c[3];
+  const turnCross = (c, t) => c.map((e) => t.to[e]);
+  let crossDist = null; // packed cross -> fewest moves to solve, built on first use
+  function crossTable() {
+    if (crossDist) return crossDist;
+    crossDist = new Int8Array(24 ** 4).fill(-1);
+    crossDist[packCross(CROSS_HOME)] = 0;
+    let frontier = [CROSS_HOME];
+    for (let d = 1; frontier.length; d++) {
+      const next = [];
+      for (const c of frontier) for (const t of TURNS) {
+        const n = turnCross(c, t), k = packCross(n);
+        if (crossDist[k] === -1) { crossDist[k] = d; next.push(n); }
+      }
+      frontier = next;
+    }
+    return crossDist;
+  }
+  const crossAfter = (scramble) => scramble.split(' ').reduce((c, tok) => turnCross(c, TURN_BY_TOK.get(tok)), CROSS_HOME);
+  // Fewest face turns (half turns count as one) that solve the white cross after a face-turn scramble
+  const crossLength = (scramble) => crossTable()[packCross(crossAfter(scramble))];
+  // A shortest solution, held with white on the bottom (hence the z2). Of all the equally short ones it picks the
+  // one that's easiest to turn: back turns cost most, then front and half turns.
+  const Z2 = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'F', B: 'B' };
+  const turnCost = (tok) => ({ B: 4, F: 1 }[tok[0]] || 0) + (tok.endsWith('2') ? 1 : 0);
+  function crossSolution(scramble) {
+    const dist = crossTable(), memo = new Map();
+    const best = (c) => {
+      const k = packCross(c);
+      if (!dist[k]) return { cost: 0, moves: [] };
+      if (!memo.has(k)) {
+        let pick = null;
+        for (const t of TURNS) {
+          const n = turnCross(c, t);
+          if (dist[packCross(n)] !== dist[k] - 1) continue;
+          const rest = best(n), cost = rest.cost + turnCost(t.tok);
+          if (!pick || cost < pick.cost) pick = { cost, moves: [t.tok, ...rest.moves] };
+        }
+        memo.set(k, pick);
+      }
+      return memo.get(k);
+    };
+    return ['z2', ...best(crossAfter(scramble)).moves.map((m) => Z2[m[0]] + m.slice(1))].join(' ');
+  }
+
   // ---------- last-layer diagrams ----------
   const COLORS = { U: 'var(--y)', D: 'var(--w)', F: 'var(--g)', B: 'var(--b)', R: 'var(--r)', L: 'var(--o)' };
+  // The same solved cube held with yellow on top and green in front (turned over sideways): red and orange swap too
+  const YELLOW_TOP = { U: 'var(--y)', D: 'var(--w)', F: 'var(--g)', B: 'var(--b)', R: 'var(--o)', L: 'var(--r)' };
   const at = (f, r, c) => FACES.indexOf(f) * 9 + r * 3 + c;
   const GREY = '#2a2e3a';
   // Top view of the U layer plus side stickers. Styles: pll (all colours), oll (top colour only),
-  // eo / cp (2-look first steps: like oll / pll but corners / edges greyed out)
-  function llSvg(state, style, size = 96) {
+  // eo / cp (2-look first steps: like oll / pll but corners / edges greyed out). yellowTop colours the sides as
+  // they are with yellow on top.
+  function llSvg(state, style, size = 96, { yellowTop = false } = {}) {
     const corner = (i) => (i % 9) % 2 === 0 && i % 9 !== 4, edge = (i) => (i % 9) % 2 === 1;
     const fill = (i) => {
       if ((style === 'eo' && corner(i)) || (style === 'cp' && edge(i))) return GREY;
       const c = colorOf(state[i]);
-      return style === 'oll' || style === 'eo' ? (c === 'U' ? 'var(--y)' : GREY) : COLORS[c];
+      return style === 'oll' || style === 'eo' ? (c === 'U' ? 'var(--y)' : GREY) : (yellowTop ? YELLOW_TOP : COLORS)[c];
     };
     const u = size / 5.2, gap = u * 0.08, side = u * 0.42, o = side + gap * 2;
     let g = '';
@@ -231,9 +289,10 @@ const Cube = (() => {
       <path d="${d}"/>${heads.map((hd) => `<polygon points="${hd}"/>`).join('')}</g>`;
   }
 
-  // Cube seen from the front-top-right (or from behind and below with back), optional move arrow
-  function cubeSvg(state, { size = 170, back = false, move = null } = {}) {
-    const cam = back ? BACK : FRONT;
+  // Cube seen from the front-top-right (or from behind and below with back), optional move arrow. Colours are
+  // white on top unless yellowTop.
+  function cubeSvg(state, { size = 170, back = false, move = null, yellowTop = false } = {}) {
+    const cam = back ? BACK : FRONT, colors = yellowTop ? YELLOW_TOP : REAL;
     let g = '';
     for (const f of FACES) {
       const n = NORMAL[f];
@@ -243,7 +302,7 @@ const Cube = (() => {
       for (let r = 0; r < 3; r++) for (let col = 0; col < 3; col++) {
         const i = at(f, r, col), m = add(STICKERS[i].p, mul(n, 0.5));
         const pts = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, y]) => add(m, add(mul(t1, 0.42 * x), mul(t2, 0.42 * y))));
-        g += `<polygon class="cube-st" points="${poly(cam, pts)}" fill="${REAL[colorOf(state[i])]}"/>`;
+        g += `<polygon class="cube-st" points="${poly(cam, pts)}" fill="${colors[colorOf(state[i])]}"/>`;
       }
     }
     if (move) { try { g += arrow(cam, move); } catch { /* unknown token: no arrow */ } }
@@ -255,6 +314,6 @@ const Cube = (() => {
     return `<svg class="cube3d" viewBox="${r2(x0)} ${r2(y0)} ${r2(w)} ${r2(h)}" width="${size}" height="${Math.round((size * h) / w)}" role="img" aria-label="${back ? 'Back of the cube' : 'Cube'}">${g}</svg>`;
   }
 
-  return { cubeSvg, solved, apply, faceMoves, fmtMoves, invert, simplify, setup, solution, memo, memoSolves, llSvg, colorOf, at };
+  return { cubeSvg, solved, apply, faceMoves, fmtMoves, invert, simplify, setup, solution, memo, memoSolves, crossLength, crossSolution, llSvg, colorOf, at };
 })();
 if (typeof module !== 'undefined') module.exports = Cube;

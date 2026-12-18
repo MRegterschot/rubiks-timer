@@ -9,7 +9,7 @@ const CORNER_ALG = "R U' R' U' R U R' F' R U R' U' R' F R";
 const $ = (id) => document.getElementById(id);
 const timerEl = $('timer');
 
-const TRAIN = new Set(['oll2', 'pll2', 'oll', 'pll']);
+const TRAIN = new Set(['wcross', 'oll2', 'pll2', 'oll', 'pll']);
 let trainSet = TRAIN.has(localStorage.getItem('train-set')) ? localStorage.getItem('train-set') : 'pll';
 // Other cube sizes: mode id -> cube size. They share the 3×3 timer, inspection and stats.
 const SIZES = { 222: 2, 444: 4, 555: 5, 666: 6, 777: 7 };
@@ -21,7 +21,7 @@ const SIZE_HASH = { '#2x2': '222', '#4x4': '444', '#5x5': '555', '#6x6': '666', 
 const SIZE_TAB_HASH = { 222: '#2x2', 444: '#4x4', 555: '#5x5', 666: '#6x6', 777: '#7x7' };
 let mode = { '#bld': 'bld', '#train': trainSet, ...SIZE_HASH, ...PART_HASH }[location.hash] || '333';
 const isTrain = () => TRAIN.has(mode);
-const MODE_LABEL = { 222: '2×2', 333: '3×3', 444: '4×4', 555: '5×5', 666: '6×6', 777: '7×7', bld: 'blindfolded', cross: 'white cross', f2l: 'F2L', ollstep: 'OLL', pll: 'PLL trainer', oll: 'OLL trainer', pll2: '2-look PLL trainer', oll2: '2-look OLL trainer' };
+const MODE_LABEL = { 222: '2×2', 333: '3×3', 444: '4×4', 555: '5×5', 666: '6×6', 777: '7×7', bld: 'blindfolded', cross: 'white cross', f2l: 'F2L', ollstep: 'OLL', wcross: 'white cross trainer', pll: 'PLL trainer', oll: 'OLL trainer', pll2: '2-look PLL trainer', oll2: '2-look OLL trainer' };
 let solves = [];
 let scramble = '';
 let state = 'idle'; // idle | holding | ready | inspecting | running | stopped
@@ -120,10 +120,15 @@ function genSizeScramble0(n) {
   return moves.join(' ');
 }
 function newScramble() {
+  if (learning()) return; // learn mode sets up its own cases
   closeViewer();
   let label = '';
   if (challenge && mode === '333') scramble = challenge.scramble;
-  else if (isTrain()) {
+  else if (mode === 'wcross') {
+    scramble = genCrossScramble();
+    trainCase = String(Cube.crossLength(scramble));
+    hideCrossSolution();
+  } else if (isTrain()) {
     const [id, , alg] = pickCase();
     const pre = Math.floor(Math.random() * 4), post = Math.floor(Math.random() * 4);
     trainCase = id;
@@ -158,9 +163,12 @@ function renderViewer() {
   const p = mvPos, mv = mvMoves[p - 1];
   let st;
   try { st = Cube.apply(mvStart, mvMoves.slice(0, p).join(' ')); } catch { closeViewer(); return; }
-  const startText = mvSrc.dataset.start ? 'The case, before the first move' : 'Solved cube: white on top, green in front';
-  viewer.innerHTML = `<div class="mv-cubes">${Cube.cubeSvg(st, { size: 170, move: mv })}
-      <figure class="mv-back">${Cube.cubeSvg(st, { size: 86, back: true })}<figcaption>back</figcaption></figure></div>
+  const yellowTop = learning(); // learn mode holds the cube the way the last layer is solved
+  const startText = mvSrc.dataset.start ? 'The case, before the first move'
+    : mode === 'wcross' ? 'Solve your whole cube and hold it like this: white on top, green in front. Then press Next and copy each move.'
+    : `Solved cube: ${yellowTop ? 'yellow' : 'white'} on top, green in front`;
+  viewer.innerHTML = `<div class="mv-cubes">${Cube.cubeSvg(st, { size: 170, move: mv, yellowTop })}
+      <figure class="mv-back">${Cube.cubeSvg(st, { size: 86, back: true, yellowTop })}<figcaption>back</figcaption></figure></div>
     <div class="mv-side">
       <span class="mv-step">${p ? `Move ${p} of ${mvMoves.length}` : 'Start'}</span>
       <div class="mv-move">${p ? `<b>${esc(mv)}</b><span>${describeMove(mv)}</span>` : `<span>${startText}</span>`}</div>
@@ -596,10 +604,41 @@ function renderSessions() {
 }
 $('sessions').onclick = (e) => { if (e.target.closest('.sess-more')) { showAllSessions = !showAllSessions; renderSessions(); } };
 
+// ---------- cross trainer ----------
+const crossMoves = (n) => `${n} move${String(n) === '1' ? '' : 's'}`;
+// Normal random scrambles, redrawn until the cross needs one of the selected move counts
+function genCrossScramble() {
+  const sel = trainSel.wcross;
+  for (;;) {
+    const s = genScramble(), n = Cube.crossLength(s);
+    if (n && (!sel.size || sel.has(String(n)))) return s;
+  }
+}
+// Planning the cross is the exercise, so the solution stays hidden until asked for
+function hideCrossSolution() {
+  $('train-sol').innerHTML = `<em class="scr-label">Best: ${crossMoves(trainCase)}</em><button type="button" id="cross-reveal">Show solution</button>`;
+}
+// Way out of a wrong cross or scramble: same scramble again, stepped through from a solved cube so every move can be compared
+$('cross-restart').onclick = (e) => {
+  e.target.blur();
+  if (mode !== 'wcross' || state !== 'idle') return;
+  closeViewer();
+  hideCrossSolution();
+  timerEl.textContent = '0.00';
+  openViewer($('scramble'), -1);
+};
+$('train-sol').onclick = (e) => {
+  if (!e.target.closest('#cross-reveal')) return;
+  const sol = $('train-sol');
+  sol.dataset.start = scramble;
+  sol.innerHTML = `<em class="scr-label">Best: ${crossMoves(trainCase)}</em>${chips(Cube.crossSolution(scramble))}`;
+};
+
 // ---------- alg trainer ----------
 const caseById = (set, id) => ALGS[set].find((c) => c[0] === id);
 const diagrams = new Map();
 function caseSvg(set, id, size) {
+  if (set === 'wcross') return `<i class="cross-n" style="--s:${size}px">${id}</i>`;
   const k = `${set}:${id}:${size}`;
   if (!diagrams.has(k)) {
     const [, , alg, style] = caseById(set, id);
@@ -661,7 +700,7 @@ function renderTrainer() {
       <div class="stat"><span>Mean</span><b>${mean}</b></div>
     </div>
     ${rows.length ? `<div class="card"><div class="card-head"><h2>Your cases, slowest first</h2><span class="sess-when">mean of last 5</span></div>
-    <ul class="case-rows">${rows.map((r) => `<li>${caseSvg(mode, r.id, 44)}<div class="cr-name"><b>${r.name}</b><code>${esc(r.alg)}</code></div>
+    <ul class="case-rows">${rows.map((r) => `<li>${caseSvg(mode, r.id, 44)}<div class="cr-name"><b>${r.name}</b>${r.alg ? `<code>${esc(r.alg)}</code>` : ''}</div>
       <span class="cr-n">${r.n}×${r.dnf ? ` · ${r.dnf} DNF` : ''}</span><span class="cr-best">best ${r.best === null ? '-' : fmt(r.best)}</span><b class="cr-avg">${f(r.avg)}</b></li>`).join('')}</ul></div>` : ''}`;
 }
 function showTrainLast(s) {
@@ -669,7 +708,10 @@ function showTrainLast(s) {
   if (!c) return;
   const el = $('train-last');
   el.hidden = false;
-  el.innerHTML = `<div class="card tl">${caseSvg(s.mode, c[0], 76)}<div class="tl-body"><span>That was</span><b>${c[1]}</b><div class="alg moves" data-start="${esc(Cube.fmtMoves(Cube.invert(Cube.faceMoves(c[2]))))}">${chips(c[2])}</div></div><b class="tl-time">${fmtSolve(s)}</b></div>`;
+  const cross = s.mode === 'wcross';
+  const alg = cross ? Cube.crossSolution(s.scramble) : c[2];
+  const start = cross ? s.scramble : Cube.fmtMoves(Cube.invert(Cube.faceMoves(alg)));
+  el.innerHTML = `<div class="card tl">${caseSvg(s.mode, c[0], 76)}<div class="tl-body"><span>${cross ? 'Shortest solution' : 'That was'}</span><b>${c[1]}</b><div class="alg moves" data-start="${esc(start)}">${chips(alg)}</div></div><b class="tl-time">${fmtSolve(s)}</b></div>`;
 }
 $('train-set').onclick = (e) => {
   const b = e.target.closest('button');
@@ -698,6 +740,265 @@ $('train-none').onclick = () => setSel([]);
 $('train-slow').onclick = () => {
   const st = caseStats(solves);
   setSel(ALGS[mode].map((c) => c[0]).sort((a, b) => (st.get(b)?.avg ?? 1e12) - (st.get(a)?.avg ?? 1e12)).slice(0, 5));
+};
+
+// ---------- learn mode (2-look sets) ----------
+// Teaches one case at a time. Each case moves up a level when it goes well and back down when it doesn't:
+// 1 guided (the moves shown, step by step), 2 from memory, 3 recognise it from a random angle, 4 learned (spaced review).
+// A new case is only added while fewer than MAX_LEARNING cases are still being learned (from memory or recognize).
+// A session covers the
+// current set or, with "OLL + PLL", both 2-look sets mixed. Progress is kept per set (so both views share it), on this device.
+const LEVEL_NAME = ['New', 'Guided', 'From memory', 'Recognize', 'Learned'];
+const GUIDED_REPS = 3, RECALL_STREAK = 2, RECOGNIZE_STREAK = 3, MAX_LEARNING = 2;
+const AUF = ['', 'U', 'U2', "U'"];
+const SET_SHORT = { oll2: 'OLL', pll2: 'PLL' };
+let learnOn = localStorage.getItem('train-learn') === '1';
+let learnBoth = localStorage.getItem('learn-both') === '1';
+const learning = () => learnOn && !!LEARN[mode];
+const scopeSets = () => (learnBoth ? Object.keys(LEARN) : [mode]);
+const learnProg = {};
+let lesson = null; // { set, id, lv, pre, post, setup, picked, peeked, oops }
+let learnLast = ''; // set:id of the previous lesson, so the same case doesn't come twice in a row
+let learnFlash = null; // { ok, text } about the previous lesson
+let learnV = 0; // bumped on every change, so a render from elsewhere (e.g. solves loading) keeps the viewer open
+function prog(set) {
+  if (!learnProg[set]) {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem('learn-' + set)); } catch { /* start fresh */ }
+    if (!p || typeof p !== 'object' || typeof p.cases !== 'object') p = { turn: 0, cases: {} };
+    for (const id of LEARN[set].order) p.cases[id] = { lv: 0, reps: 0, streak: 0, miss: 0, due: 0, ...p.cases[id] };
+    learnProg[set] = p;
+  }
+  return learnProg[set];
+}
+const saveProg = (set) => localStorage.setItem('learn-' + set, JSON.stringify(prog(set)));
+const caseOf = (it) => prog(it.set).cases[it.id];
+const keyOf = (it) => `${it.set}:${it.id}`;
+// Cases in the session in teaching order; with both sets, OLL and PLL cases take turns
+function scopeItems() {
+  const lists = scopeSets().map((set) => LEARN[set].order.map((id) => ({ set, id }))), out = [];
+  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) out.push(l[i]);
+  return out;
+}
+// Case name, with its set in front when both sets are mixed (both have an H)
+const learnName = (it) => (learnBoth ? `${SET_SHORT[it.set]} ` : '') + caseById(it.set, it.id)[1];
+function startCase(it, lv) { Object.assign(caseOf(it), { lv, reps: 0, streak: 0, miss: 0, due: prog(it.set).turn }); }
+// Next lesson: a case being guided comes back to back, then a new case if there's room, else the most overdue case.
+// Each set counts its own turns, so "overdue" is measured against the case's own set.
+function pickLesson(want = null) {
+  const all = scopeItems(), lvOf = (it) => caseOf(it).lv, late = (it) => caseOf(it).due - prog(it.set).turn;
+  let it = want;
+  if (it && !lvOf(it)) startCase(it, 1);
+  if (!it) it = all.find((x) => lvOf(x) === 1);
+  if (!it) {
+    const fresh = all.find((x) => !lvOf(x));
+    const busy = all.filter((x) => lvOf(x) === 2 || lvOf(x) === 3).length;
+    if (fresh && busy < MAX_LEARNING) { it = fresh; startCase(it, 1); }
+  }
+  if (!it) {
+    const seen = all.filter((x) => lvOf(x) >= 2), pool = seen.length > 1 ? seen.filter((x) => keyOf(x) !== learnLast) : seen;
+    it = pool.reduce((a, b) => (late(b) < late(a) || (late(b) === late(a) && lvOf(b) < lvOf(a)) ? b : a));
+  }
+  const { set, id } = it, lv = lvOf(it), rnd = lv >= 3, r4 = () => (rnd ? Math.floor(Math.random() * 4) : 0);
+  // Guided and from-memory cases are set up the way they're held; from level 3 on at a random angle
+  const pre = r4(), post = r4();
+  learnLast = keyOf(it);
+  saveProg(set);
+  lesson = { set, id, lv, pre, post, setup: Cube.setup(caseById(set, id)[2], pre, post), picked: null, peeked: false, oops: false };
+  learnV++;
+}
+function gradeLesson(ok) {
+  const { set, lv } = lesson, p = prog(set), c = caseOf(lesson), name = learnName(lesson), now = ++p.turn;
+  // Time passes for every set in the session, so mixing in the other set doesn't make its cases look less overdue
+  for (const s of scopeSets()) if (s !== set) { prog(s).turn++; saveProg(s); }
+  let text;
+  if (lv === 1) {
+    c.reps++;
+    if (c.reps < GUIDED_REPS) { c.due = now; text = `${name}: ${c.reps} of ${GUIDED_REPS} guided. Once more with the moves shown.`; }
+    else { Object.assign(c, { lv: 2, streak: 0, miss: 0, due: now + 1 }); text = `${name}: guided part done. Next time it's from memory.`; }
+  } else if (lv === 2) {
+    if (ok) {
+      c.streak++;
+      c.due = now + 2;
+      if (c.streak >= RECALL_STREAK) { Object.assign(c, { lv: 3, streak: 0 }); text = `${name}: you know the moves. Next, recognise it yourself.`; }
+      else text = `${name} from memory: ${c.streak} of ${RECALL_STREAK} in a row.`;
+    } else {
+      Object.assign(c, { streak: 0, miss: c.miss + 1, due: now + 1 });
+      if (c.miss >= 2) { Object.assign(c, { lv: 1, reps: GUIDED_REPS - 1, miss: 0, due: now }); text = `${name}: one more go with the moves shown.`; }
+      else text = `${name} comes back soon.`;
+    }
+  } else if (ok) {
+    c.streak++;
+    if (lv === 3 && c.streak >= RECOGNIZE_STREAK) { Object.assign(c, { lv: 4, streak: 0 }); text = `${name} learned!`; }
+    else text = lv === 3 ? `${name}: ${c.streak} of ${RECOGNIZE_STREAK} recognised and solved.` : `${name}: still got it.`;
+    // Learned cases come back less and less often
+    c.due = now + (c.lv === 4 ? 3 * 2 ** Math.min(c.streak, 4) : 2 + c.streak);
+  } else {
+    Object.assign(c, { lv: 2, streak: 0, miss: 0, due: now + 1 });
+    text = `${name} goes back to practising from memory.`;
+  }
+  if (ok && lv === 3 && scopeItems().every((x) => caseOf(x).lv === 4)) text += ' That was the last one: every case is learned. Keep reviewing here, or switch to Drill to get faster.';
+  learnFlash = { ok: ok || lv === 1, text };
+  pickLesson();
+}
+const learnDiagrams = new Map();
+function learnSvg(set, id, size) {
+  const k = `${set}:${id}:${size}`;
+  if (!learnDiagrams.has(k)) {
+    const [, , alg, style] = caseById(set, id);
+    const st = Cube.apply(Cube.solved(), Cube.fmtMoves(Cube.invert(Cube.faceMoves(alg))));
+    learnDiagrams.set(k, Cube.llSvg(st, style || (set.startsWith('oll') ? 'oll' : 'pll'), size, { yellowTop: true }));
+  }
+  return learnDiagrams.get(k);
+}
+// The solution as chips, a small gap between chunks; the U turns before and after line up the random angle
+function lessonMoves() {
+  const { set, id, pre, post, setup } = lesson;
+  const groups = [AUF[(4 - post) % 4], ...LEARN[set].cases[id].chunks.split('·').map((g) => g.trim()), AUF[(4 - pre) % 4]].filter(Boolean);
+  return `<div class="alg moves ln-alg" data-start="${esc(setup)}">${groups.map((g) => chips(g).replace('<span ', '<span class="grp" ')).join('')}</div>`;
+}
+function renderLearn() {
+  const root = $('learn');
+  if (!lesson || !scopeSets().includes(lesson.set)) pickLesson();
+  if (root.dataset.v === String(learnV)) return;
+  closeViewer();
+  root.dataset.v = learnV;
+  const { set, id, lv, picked, peeked } = lesson, c = caseOf(lesson), info = LEARN[set].cases[id];
+  // Recognising only asks between cases of the same set: whether the top is all yellow already gives away which
+  const choices = LEARN[set].order.filter((x) => prog(set).cases[x].lv >= 1);
+  if (lv >= 3 && choices.length < 2 && !picked) lesson.picked = id; // nothing to choose between yet
+  const all = scopeItems(), total = all.length, learned = all.filter((x) => caseOf(x).lv === 4).length;
+  const name = caseById(set, id)[1], nameOf = (x) => caseById(set, x)[1];
+  const tag = learnBoth ? `<span class="ln-set">${SET_SHORT[set]}</span>` : '';
+  const caseBox = (extra = '') => `<div class="ln-case">${learnSvg(set, id, 104)}<div>${extra}</div></div>`;
+  const spot = `<p><b>Spot it:</b> ${esc(info.spot)}</p>`, hold = `<p><b>Hold it:</b> ${esc(info.hold)}</p>`;
+  let step;
+  if (lv === 1) {
+    step = `<h3><i>2</i>${c.reps ? '' : '<span class="ln-new">New case</span>'}${tag}${esc(name)}</h3>
+      ${caseBox(spot + hold)}
+      <p class="ln-label">The moves <span>guided ${c.reps + 1} of ${GUIDED_REPS}</span></p>
+      ${lessonMoves()}
+      <p class="note">${esc(info.tip)} Step through with <b>Next</b> (or <kbd>→</kbd>) and copy each move.</p>
+      ${lesson.oops ? '<p class="ln-oops">No problem. Solve your cube any way you like, set it up again, and follow the moves from the start. This go doesn\'t count.</p>' : ''}
+      <div class="ln-btns"><button type="button" class="primary" data-ln="ok">✓ Done, my cube is solved</button><button type="button" data-ln="oops">Something went wrong</button></div>
+      ${c.reps ? '' : '<button type="button" class="link ln-skip" data-ln="known">I already know this one</button>'}`;
+  } else if (lv === 2) {
+    step = `<h3><i>2</i>${tag}${esc(name)} <span class="ln-sub">from memory</span></h3>
+      ${caseBox(hold + `<p class="ln-streak">${dots(c.streak, RECALL_STREAK)} in a row</p>`)}
+      ${peeked ? lessonMoves() + `<p class="note">${esc(info.tip)}</p>` : '<p class="ln-ask">Now solve it without looking at the moves.</p>'}
+      <div class="ln-btns">${peeked ? '<button type="button" class="primary" data-ln="help">Done, next case ›</button>'
+        : '<button type="button" class="primary" data-ln="ok">✓ Solved it from memory</button><button type="button" data-ln="peek">Show me the moves</button>'}</div>`;
+  } else if (!lesson.picked) {
+    step = `<h3><i>2</i>${tag}Which case is it?</h3>
+      <p class="ln-ask">Look at the top of your cube${set === 'pll2' ? ' and the sides of the top layer' : ''}, then pick its name.</p>
+      <div class="ln-choices">${choices.map((x) => `<button type="button" data-pick="${esc(x)}">${esc(nameOf(x))}</button>`).join('')}</div>`;
+  } else {
+    const right = lesson.picked === id, aligned = !lesson.post;
+    step = `<h3><i>2</i>${tag}${right ? `<span class="ln-yes">✓ Yes,</span> it's ${esc(name)}` : `<span class="ln-no">✗ Not ${esc(nameOf(lesson.picked))}:</span> it's ${esc(name)}`}</h3>
+      ${caseBox(`<details${right ? '' : ' open'}><summary>Spot it and hold it</summary>${spot}${hold}</details>
+        <p>${aligned ? 'It is already held the right way.' : 'First turn the top layer (U) until it matches the picture.'} Then solve it from memory, and finish with a U turn if the top isn't lined up.</p>
+        ${lv === 3 ? `<p class="ln-streak">${dots(c.streak, RECOGNIZE_STREAK)} recognised and solved in a row</p>` : ''}`)}
+      ${peeked ? lessonMoves() : ''}
+      <div class="ln-btns">${peeked || !right ? `<button type="button" class="primary" data-ln="help">Done, next case ›</button>${peeked ? '' : '<button type="button" data-ln="peek">Show me the moves</button>'}`
+        : '<button type="button" class="primary" data-ln="ok">✓ Solved it from memory</button><button type="button" data-ln="peek">Show me the moves</button>'}</div>`;
+  }
+  const hidden = lv >= 3; // don't give the case away on the map while it's being recognised
+  const mapOf = (s) => LEARN[s].order.map((x) => {
+    const cl = prog(s).cases[x].lv, cur = s === set && x === id && !hidden;
+    return `<button type="button" class="ln-c${cur ? ' cur' : ''}" data-learn-case="${s}:${esc(x)}">${learnSvg(s, x, 52)}<span>${esc(caseById(s, x)[1])}</span><small class="st${cl}">${LEVEL_NAME[cl]}</small></button>`;
+  }).join('');
+  const sets = scopeSets(), started = sets.some((s) => prog(s).turn);
+  root.innerHTML = `
+    <div class="seg small ln-scope" role="tablist" aria-label="What to learn">
+      <button type="button" data-scope="one" aria-selected="${!learnBoth}">Only 2-look ${SET_SHORT[mode]}</button>
+      <button type="button" data-scope="both" aria-selected="${learnBoth}">OLL + PLL mixed</button>
+    </div>
+    <div class="ln-top">
+      <div class="ln-bar" role="progressbar" aria-label="Cases learned" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${learned}"><i style="width:${(100 * learned) / total}%"></i></div>
+      <span>${learned} of ${total} learned</span>
+    </div>
+    ${learnFlash ? `<p class="ln-flash ${learnFlash.ok ? 'good' : 'bad'}">${esc(learnFlash.text)}</p>` : ''}
+    <details class="card ln-how"${started ? '' : ' open'}><summary>How learning works</summary>
+      <p>${sets.map((s) => esc(LEARN[s].intro)).join(' ')} You learn one case at a time:</p>
+      <ol><li><b>Guided.</b> The moves are shown, step by step on a cube. You do it ${GUIDED_REPS} times.</li>
+        <li><b>From memory.</b> The moves are hidden; you can still peek.</li>
+        <li><b>Recognize.</b> The case comes at a random angle without its name. Pick which one it is, then solve it.</li>
+        <li><b>Learned.</b> It comes back now and then so you don't forget it.</li></ol>
+      <p>At most ${MAX_LEARNING} cases are being learned at once: a new case is only added once one of them is learned. Mistakes send a case back a step, which is how it's meant to work.
+        ${learnBoth ? 'OLL and PLL cases take turns; progress is shared with the OLL-only and PLL-only sessions.' : ''}</p>
+    </details>
+    <div class="card ln-step">
+      <h3><i>1</i>Set up the case</h3>
+      <p>Hold your <b>solved</b> cube with <b>yellow on top</b> and <b>green in front</b>, then turn:</p>
+      <div class="alg moves">${chips(lesson.setup)}</div>
+      <p class="note">Tap a move to see the cube after it. Cube messed up? Solve it and set up again.</p>
+    </div>
+    <div class="card ln-step">${step}</div>
+    <div class="card ln-map">
+      <div class="card-head"><h2>Your cases</h2><button type="button" data-ln="reset">Start over</button></div>
+      ${sets.map((s) => `${learnBoth ? `<h3 class="ln-map-set">2-look ${SET_SHORT[s]}</h3>` : ''}<div class="ln-cases">${mapOf(s)}</div>`).join('')}
+      <p class="note">Tap a case to practise it next.</p>
+    </div>`;
+  if (lv === 1) openViewer(root.querySelector('.ln-alg'), -1);
+}
+const dots = (n, of) => `<span class="ln-dots" aria-label="${n} of ${of}">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+$('learn').onclick = async (e) => {
+  const b = e.target.closest('[data-ln], [data-pick], [data-learn-case], [data-scope]');
+  if (!b || !lesson) return;
+  b.blur();
+  if (b.dataset.scope) {
+    if ((b.dataset.scope === 'both') === learnBoth) return;
+    learnBoth = b.dataset.scope === 'both';
+    localStorage.setItem('learn-both', learnBoth ? '1' : '0');
+    learnFlash = null;
+    if (!scopeSets().includes(lesson.set)) pickLesson();
+  } else if (b.dataset.pick) {
+    lesson.picked = b.dataset.pick;
+    learnFlash = null;
+  } else if (b.dataset.learnCase) {
+    const [set, id] = b.dataset.learnCase.split(':');
+    learnFlash = null;
+    pickLesson({ set, id });
+  } else {
+    const act = b.dataset.ln;
+    if (act === 'ok') gradeLesson(!lesson.peeked && (lesson.lv < 3 || lesson.picked === lesson.id));
+    else if (act === 'help') gradeLesson(false);
+    else if (act === 'peek') lesson.peeked = true;
+    else if (act === 'oops') lesson.oops = true;
+    else if (act === 'known') {
+      startCase(lesson, 3);
+      saveProg(lesson.set);
+      learnFlash = { ok: true, text: `${learnName(lesson)}: skipped ahead. Prove it by recognising it a few times.` };
+      pickLesson();
+    } else if (act === 'reset') {
+      const sets = scopeSets(), n = scopeItems().length;
+      const what = sets.length > 1 ? `all ${n} cases of 2-look OLL and PLL` : `all ${n} cases of 2-look ${SET_SHORT[sets[0]]}`;
+      if (!await askConfirm('Start over?', `Forget your progress on ${what}? Your drill times are kept.`, 'Start over')) return;
+      for (const s of sets) { localStorage.removeItem('learn-' + s); delete learnProg[s]; }
+      learnFlash = null;
+      learnLast = '';
+      pickLesson();
+    }
+  }
+  learnV++;
+  renderLearn();
+  if (b.dataset.scope || b.dataset.pick || b.dataset.ln === 'peek' || b.dataset.ln === 'oops') return;
+  $('learn').scrollIntoView({ block: 'start', behavior: 'smooth' });
+};
+function syncLearn() {
+  document.body.toggleAttribute('data-learn', learning());
+  segSelect('train-how', 'how', learnOn ? 'learn' : 'drill');
+}
+$('train-how').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b || (state !== 'idle' && state !== 'stopped') || (b.dataset.how === 'learn') === learnOn) return;
+  learnOn = b.dataset.how === 'learn';
+  localStorage.setItem('train-learn', learnOn ? '1' : '0');
+  closeViewer();
+  syncLearn();
+  learnV++;
+  render();
+  if (!learnOn) newScramble();
 };
 
 // ---------- API ----------
@@ -749,7 +1050,7 @@ function solveItem(s, n, isPb) {
   return li;
 }
 // Share any solve: time, scramble and (for trainer solves) the case
-const MODE_NAMES = { 222: '2×2', 333: '3×3', 444: '4×4', 555: '5×5', 666: '6×6', 777: '7×7', bld: 'Blindfolded', cross: 'White cross', f2l: 'F2L', ollstep: 'OLL', oll2: '2-look OLL', pll2: '2-look PLL', oll: 'OLL', pll: 'PLL' };
+const MODE_NAMES = { 222: '2×2', 333: '3×3', 444: '4×4', 555: '5×5', 666: '6×6', 777: '7×7', bld: 'Blindfolded', cross: 'White cross', f2l: 'F2L', ollstep: 'OLL', wcross: 'White cross trainer', oll2: '2-look OLL', pll2: '2-look PLL', oll: 'OLL', pll: 'PLL' };
 function solveShareText(s) {
   const c = s.case_id && caseById(s.mode, s.case_id);
   const when = `${fmtDate(s.created_at)}`;
@@ -772,6 +1073,7 @@ let solveSort = localStorage.getItem('solve-sort') === 'fastest' ? 'fastest' : '
 $('solve-sort').value = solveSort;
 $('solve-sort').onchange = (e) => { solveSort = e.target.value; localStorage.setItem('solve-sort', solveSort); render(); };
 function render() {
+  if (learning()) { renderTrainer(); renderLearn(); return; }
   if (isTrain()) renderTrainer();
   else {
     renderStats();
@@ -1024,7 +1326,7 @@ const setState = (s) => {
   pinTimer(['holding', 'ready', 'inspecting', 'running'].includes(s));
   timerEl.className = { holding: 'holding', ready: 'ready', inspecting: 'inspecting', running: 'running' }[s] || '';
 };
-const useInspection = () => (mode === '333' || !!SIZES[mode] || !!PARTS[mode]) && $('inspection').checked;
+const useInspection = () => (mode === '333' || mode === 'wcross' || !!SIZES[mode] || !!PARTS[mode]) && $('inspection').checked;
 // BLD memo phase: the memo card stays usable so letters can be written and read before executing
 function setMemoPhase(on) {
   if (on) document.body.dataset.phase = 'memo';
@@ -1248,7 +1550,7 @@ const typing = () => document.activeElement?.tagName === 'INPUT' && ['text', 'pa
 const authed = () => document.body.dataset.auth === 'in';
 // Timer only listens on the timer tabs with no dialog open
 const PAGES = ['board', 'notation'];
-const timerActive = () => (authed() || isGuest()) && !PAGES.includes(document.body.dataset.mode) && !document.querySelector('dialog[open]');
+const timerActive = () => (authed() || isGuest()) && !PAGES.includes(document.body.dataset.mode) && !learning() && !document.querySelector('dialog[open]');
 document.addEventListener('keydown', (e) => {
   if (mvSrc && state === 'idle' && !typing() && !document.querySelector('dialog[open]')) {
     const act = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last', Escape: 'close' }[e.key];
@@ -1300,6 +1602,8 @@ function setMode(m) {
   timerEl.textContent = '0.00';
   setSplit('');
   $('train-last').hidden = true;
+  syncLearn();
+  learnV++;
   solves = [];
   render();
   newScramble();

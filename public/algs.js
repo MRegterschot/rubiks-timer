@@ -2,6 +2,8 @@
 
 // Trainer case sets: [id, name, alg]
 const ALGS = {
+  // White cross: a case is how many moves the shortest solution takes, so there's no fixed alg (Cube.crossSolution finds it)
+  wcross: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), `${n}-move cross`]),
   // 2-look sets: [id, name, alg, diagram style]; step 1 cases grey out what that step ignores
   oll2: [
     ['Dot', 'Dot (edges)', "F R U R' U' F' f R U R' U' f'", 'eo'],
@@ -18,8 +20,8 @@ const ALGS = {
   pll2: [
     ['Adj', 'Adjacent corners', "R U R' U' R' F R2 U' R' U' R U R' F'", 'cp'],
     ['Diag', 'Diagonal corners', "F R U' R' U' R U R' F' R U R' U' R' F R F'", 'cp'],
-    ['Ua', 'Ua', "M2 U M U2 M' U M2"],
-    ['Ub', 'Ub', "M2 U' M U2 M' U' M2"],
+    ['Ua', 'Ua', "R U' R U R U R U' R' U' R2"],
+    ['Ub', 'Ub', "R2 U R U R' U' R' U' R' U R'"],
     ['H', 'H', 'M2 U M2 U2 M2 U M2'],
     ['Z', 'Z', "M' U M2 U M2 U M' U2 M2"],
   ],
@@ -105,4 +107,54 @@ const ALGS = {
     ['56', 'OLL 56', "r' U' r U' R' U R U' R' U R r' U r"],
     ['57', 'OLL 57', "R U R' U' M' U R U' r'"],
   ],
+};
+
+// Learn mode (2-look sets): the order cases are taught in, and per case how to spot it, how to hold it, the alg in
+// chunks (separated by ·, joined they're exactly the alg above) and a memory tip. "Hold" describes the case as the
+// setup leaves it, before any U turn. Colours assume yellow on top.
+const LEARN = {
+  oll2: {
+    order: ['Line', 'L', 'Dot', 'Sune', 'Anti', 'H', 'Pi', 'Head', 'T', 'Bow'],
+    intro: 'Step 1 makes a yellow cross (edges), step 2 turns the corners yellow.',
+    cases: {
+      Line: { spot: 'Two yellow edges opposite each other: a line through the centre.', hold: 'Hold the line horizontally, from left to right.',
+        chunks: "F · R U R' U' · F'", tip: "R U R' U' is the most used trigger in cubing (the \"sexy move\"). Here it's wrapped in F … F'." },
+      L: { spot: 'Two yellow edges next to each other, making an L with the centre.', hold: 'The yellow edges at the front and on the right, like the picture.',
+        chunks: "f · R U R' U' · f'", tip: 'Same as the line, but with a small f: turn the front two layers together.' },
+      Dot: { spot: 'No yellow edges on top, only the yellow centre.', hold: 'Any way round.',
+        chunks: "F R U R' U' F' · f R U R' U' f'", tip: 'The line alg, straight away followed by the L alg. You know both already.' },
+      Sune: { spot: 'The cross is done and exactly one corner is yellow on top.', hold: "Yellow corner at the front-left. The front-right corner's yellow sticker faces you.",
+        chunks: "R U R' U · R U2 R'", tip: "R U R' U, then R U2 R'. Up, turn, down, turn; up, double turn, down." },
+      Anti: { spot: 'Exactly one corner is yellow on top, like Sune, but the yellow side stickers swirl the other way.', hold: "Yellow corner at the back-right. The front-left corner's yellow sticker faces you.",
+        chunks: "R U2 R' · U' R U' R'", tip: "Sune backwards: start with R U2 R', then U' R U' R'." },
+      H: { spot: 'No yellow corners on top. Two pairs of headlights (two yellow stickers side by side) on opposite sides.', hold: 'Headlights facing front and back.',
+        chunks: "R U2 R' U' · R U R' U' · R U' R'", tip: "Three R … R' blocks: first with U2 and U', then U and U', then a single U'." },
+      Pi: { spot: 'No yellow corners on top. Headlights on one side only; the opposite corners face away from each other.', hold: 'Headlights on the left.',
+        chunks: "R U2 R2 · U' R2 · U' R2 · U2 R", tip: "After R U2, it's R2 with a U' in between each, then finish with U2 R." },
+      Head: { spot: 'Two yellow corners next to each other on top; the other two make headlights.', hold: 'Yellow corners at the front, headlights facing the back.',
+        chunks: "R2 D' · R U2 R' · D · R U2 R", tip: "R2, then D' and D around R U2 R'. Ends with R U2 R, no prime on the last R." },
+      T: { spot: 'Two yellow corners next to each other on top; the other two face in opposite directions, not like headlights.', hold: "Yellow corners on the right. The left corners' yellows face front and back.",
+        chunks: "r U R' U' · r' F R F'", tip: "The sexy move with a wide r, then r' F R F'." },
+      Bow: { spot: 'Two yellow corners on top, diagonal from each other.', hold: "Yellow corners at the front-left and back-right. The front-right corner's yellow faces you.",
+        chunks: "F' · r U R' U' · r' F R", tip: "Starts with F', then the sexy move with a wide r, then r' F R." },
+    },
+  },
+  pll2: {
+    order: ['Adj', 'Diag', 'Ua', 'Ub', 'H', 'Z'],
+    intro: 'Step 1 puts the corners in place, step 2 the edges. Look at the sides of the top layer.',
+    cases: {
+      Adj: { spot: 'Exactly one side has headlights: both corners on that side are the same colour.', hold: 'Headlights on the left.',
+        chunks: "R U R' U' · R' F · R2 U' R' U' · R U R' F'", tip: "This is the T-perm. The sexy move, R' F, then R2 U' R' U', and R U R' F'." },
+      Diag: { spot: 'No side has headlights: two corners swap across the diagonal.', hold: 'Any way round.',
+        chunks: "F · R U' R' U' · R U R' F' · R U R' U' · R' F R F'", tip: "This is the Y-perm. F, R U' R' U', R U R' F', the sexy move, and R' F R F' to finish." },
+      Ua: { spot: 'Corners are done and one side is fully solved (a solid bar). The other three edges go round.', hold: "Solved side at the back. The front edge has the colour of the right side's corners.",
+        chunks: "R U' · R U R U · R U' R' U' · R2", tip: "Only R and U turns. R U', then R U R U, then R U' R' U', and R2 to finish." },
+      Ub: { spot: 'Corners are done and one side is fully solved (a solid bar). The other three edges go round.', hold: "Solved side at the back. The front edge has the colour of the left side's corners.",
+        chunks: "R2 · U R U R' · U' R' U' · R' U R'", tip: "Ua done backwards: R2, then U R U R', U' R' U', and R' U R'." },
+      H: { spot: "Corners are done, no side is solved, and every edge has the colour of the opposite side.", hold: 'Any way round.',
+        chunks: 'M2 U M2 · U2 · M2 U M2', tip: 'M2 U M2, then U2, then M2 U M2 again.' },
+      Z: { spot: 'Corners are done, no side is solved, and each edge belongs on a side next to it, not opposite.', hold: 'Like the picture: the edges at the back and right swap, and so do the front and left.',
+        chunks: "M' U M2 U M2 U M' · U2 M2", tip: "M' U, M2 U, M2 U, M', then U2 M2." },
+    },
+  },
 };

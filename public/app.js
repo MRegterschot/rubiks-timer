@@ -609,7 +609,7 @@ $('cross-restart').onclick = (e) => {
   if (mode !== 'wcross' || state !== 'idle') return;
   closeViewer();
   hideCrossSolution();
-  timerEl.textContent = '0.00';
+  resetTimer();
   openViewer($('scramble'), -1);
 };
 $('train-sol').onclick = (e) => {
@@ -1129,29 +1129,32 @@ const sameSolve = (a, b) => a === b || (a.id != null && a.id === b.id) || (!!a.c
 async function deleteSolve(s) {
   const c = s.case_id && caseById(s.mode, s.case_id);
   const what = `${fmtSolve(s)}${c ? ` (${c[1]})` : ''} from ${sessionDay(s.created_at).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())} at ${fmtClock(s.created_at)}`;
-  if (!(await askConfirm('Delete this solve?', `${what} will be removed for good.`))) return false;
+  if (!(await askConfirm('Delete this solve?', `${what} will be removed for good.`))) return;
   await removeSolve(s.id);
-  return true;
 }
 // Penalty and delete buttons under the timer, for the solve that was just finished
-let lastDone = false;
+let lastSolve = null;
 function renderLast() {
-  const s = lastDone && solves[0];
+  const had = lastSolve, s = had && solves.find((x) => sameSolve(x, had));
+  lastSolve = s || null;
+  if (had && !s && state === 'idle') timerEl.textContent = '0.00'; // it was deleted
   $('last-actions').hidden = !s;
   $('hint').hidden = !!s;
   if (!s) return;
   for (const b of $('last-actions').children) { b.disabled = !!s.pending; b.setAttribute('aria-pressed', String(b.dataset.last === s.penalty)); }
   if (state === 'idle') timerEl.textContent = fmtSolve(s);
 }
+function resetTimer() {
+  lastSolve = null;
+  timerEl.textContent = '0.00';
+  renderLast();
+}
 $('last-actions').onclick = async (e) => {
-  const b = e.target.closest('[data-last]'), s = solves[0];
+  const b = e.target.closest('[data-last]'), s = lastSolve;
   if (!b || !s || state !== 'idle') return;
   b.blur();
   if (b.dataset.last !== 'delete') { setPenalty(s.id, s.penalty === b.dataset.last ? null : b.dataset.last); return; }
-  if (!(await deleteSolve(s))) return;
-  lastDone = false;
-  timerEl.textContent = '0.00';
-  renderLast();
+  deleteSolve(s);
 };
 let openedSolve = null;
 function openSolve(s) {
@@ -1440,7 +1443,7 @@ async function stopRun() {
   isPb = eff(p) !== null && prevBest && eff(p) < eff(prevBest);
   if (!guest) savePending([...loadPending(), p]);
   solves.unshift(p);
-  lastDone = true;
+  lastSolve = p;
   if (guest) { guestSolves[mode] = solves; saveGuest(); }
   render();
   if (mode === 'bld') clearMemo();
@@ -1618,7 +1621,7 @@ document.addEventListener('keydown', (e) => {
     document.activeElement.blur();
   }
   if (e.code === 'Space') { e.preventDefault(); press(); }
-  else if (e.code === 'Escape' && state === 'inspecting') { clearInterval(inspectTimer); setState('idle'); timerEl.textContent = '0.00'; }
+  else if (e.code === 'Escape' && state === 'inspecting') { clearInterval(inspectTimer); setState('idle'); resetTimer(); }
 });
 document.addEventListener('keyup', (e) => {
   if (e.code === 'Space' && timerActive() && !typing()) { e.preventDefault(); release(); }
@@ -1653,10 +1656,11 @@ function setMode(m) {
   syncLearn();
   learnV++;
   solves = [];
-  lastDone = false;
+  lastSolve = null;
   solveLimit = SOLVE_PAGE;
   render();
   newScramble();
+  if (authed()) $('list').innerHTML = ''; // no empty state while loading
   if (authed()) load().catch((e) => { $('list').innerHTML = UI.empty(`Failed to load: ${esc(e.message)}`); });
   else { solves = guestSolves[m] || []; render(); }
 }
@@ -1856,7 +1860,7 @@ function startChallenge(v) {
   if (mode !== '333') setMode('333');
   newScramble();
   showBanner();
-  timerEl.textContent = '0.00';
+  resetTimer();
   timerEl.focus();
 }
 $('ch-cancel').onclick = () => { challenge = null; showBanner(); newScramble(); };

@@ -199,8 +199,8 @@ main { padding-top: 8px; padding-bottom: 64px; }
 #scramble { gap: 8px; min-height: 5.25rem; align-content: center; font-size: 1.375rem; }
 #scramble > span { min-width: 2.7rem; }
 /* Big cubes have long scrambles and no cube view to open */
-body:is([data-mode="222"], [data-mode="444"], [data-mode="555"], [data-mode="666"], [data-mode="777"]) #scramble { gap: 4px 14px; }
-body:is([data-mode="222"], [data-mode="444"], [data-mode="555"], [data-mode="666"], [data-mode="777"]) #scramble > span { min-width: 0; padding: 0; background: none; cursor: text; }
+body:is([data-mode="222"], [data-mode="444"], [data-mode="555"], [data-mode="666"], [data-mode="777"]) :is(#scramble, #solve-scramble) { gap: 4px 14px; }
+body:is([data-mode="222"], [data-mode="444"], [data-mode="555"], [data-mode="666"], [data-mode="777"]) :is(#scramble, #solve-scramble) > span { min-width: 0; padding: 0; background: none; cursor: text; }
 body:is([data-mode="555"], [data-mode="666"], [data-mode="777"]) #scramble { font-size: 1.0625rem; }
 
 .stage { position: relative; container-type: inline-size; }

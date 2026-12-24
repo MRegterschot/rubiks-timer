@@ -50,9 +50,9 @@ function fmt(ms) {
 const eff = (s) => (s.penalty === 'DNF' ? null : s.time_ms + (s.penalty === '+2' ? 2000 : 0));
 const fmtSolve = (s) => (s.penalty === 'DNF' ? 'DNF' : fmt(eff(s)) + (s.penalty === '+2' ? '+' : ''));
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const chips = (alg) => alg.split(' ').map((m, i) => {
+const chips = (alg) => alg.split(' ').map((m) => {
   const face = (m.match(/[A-Za-z]/) || [''])[0];
-  return `<span data-f="${esc(face)}" tabindex="0" title="Show the cube after this move" style="animation-delay:${i * 18}ms">${esc(m)}</span>`;
+  return `<span data-f="${esc(face)}" tabindex="0" title="Show the cube after this move">${esc(m)}</span>`;
 }).join('');
 
 // ---------- scramble ----------
@@ -168,16 +168,16 @@ function renderViewer() {
     : mode === 'wcross' ? 'Solve your whole cube and hold it like this: white on top, green in front. Then press Next and copy each move.'
     : `Solved cube: ${yellowTop ? 'yellow' : 'white'} on top, green in front`;
   viewer.innerHTML = `<div class="mv-cubes">${Cube.cubeSvg(st, { size: 170, move: mv, yellowTop })}
-      <figure class="mv-back">${Cube.cubeSvg(st, { size: 86, back: true, yellowTop })}<figcaption>back</figcaption></figure></div>
+      <figure class="mv-back">${Cube.cubeSvg(st, { size: 86, back: true, yellowTop })}<figcaption>Back</figcaption></figure></div>
     <div class="mv-side">
       <span class="mv-step">${p ? `Move ${p} of ${mvMoves.length}` : 'Start'}</span>
       <div class="mv-move">${p ? `<b>${esc(mv)}</b><span>${describeMove(mv)}</span>` : `<span>${startText}</span>`}</div>
       <div class="mv-btns">
-        <button type="button" data-mv="first" aria-label="Back to start"${p ? '' : ' disabled'}>⏮</button>
-        <button type="button" data-mv="prev"${p ? '' : ' disabled'}>‹ Prev</button>
-        <button type="button" data-mv="next"${p < mvMoves.length ? '' : ' disabled'}>Next ›</button>
-        <button type="button" data-mv="last" aria-label="Jump to end"${p < mvMoves.length ? '' : ' disabled'}>⏭</button>
-        <button type="button" data-mv="close" class="mv-x" aria-label="Close">✕</button>
+        <button type="button" data-mv="first" class="icon" aria-label="Back to start"${p ? '' : ' disabled'}>${UI.icon('first')}</button>
+        <button type="button" data-mv="prev"${p ? '' : ' disabled'}>Previous</button>
+        <button type="button" data-mv="next"${p < mvMoves.length ? '' : ' disabled'}>Next</button>
+        <button type="button" data-mv="last" class="icon" aria-label="Jump to end"${p < mvMoves.length ? '' : ' disabled'}>${UI.icon('last')}</button>
+        <button type="button" data-mv="close" class="icon mv-x" aria-label="Close">${UI.icon('close')}</button>
       </div>
     </div>`;
   markChips(mvSrc, p);
@@ -246,17 +246,16 @@ function statsHtml(list, m) {
   const f = (v) => (v === null ? '-' : v === 'DNF' ? 'DNF' : fmt(v));
   const items = m === 'bld'
     ? [['Best', f(best)], ['mo3', f(meanOf(3, list))], ['ao5', f(avgOf(5, list))],
-       ['Success', list.length ? `${valid.length}/${list.length}` : '-'], ['Mean', f(mean)], ['Median', f(median)], ['Solves', list.length]]
+       ['Success', list.length ? `${valid.length}/${list.length}` : '-'], ['Mean', f(mean)], ['Median', f(median)]]
     : [['Best', f(best)], ['ao5', f(avgOf(5, list))], ['ao12', f(avgOf(12, list))],
-       ['ao100', f(avgOf(100, list))], ['Mean', f(mean)], ['Median', f(median)], ['Solves', list.length]];
-  return items.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
+       ['ao100', f(avgOf(100, list))], ['Mean', f(mean)], ['Median', f(median)]];
+  return UI.metrics(items);
 }
-function renderStats() { $('stats').innerHTML = statsHtml(solves, mode); }
+function renderStats() { $('stats').innerHTML = solves.length ? statsHtml(solves, mode) : ''; }
 
 // ---------- insights (charts) ----------
 const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const fmtDate = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-const fmtDur = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : m ? `${m}m` : `${Math.round(ms / 1000)}s`; };
 const fmtAxis = (ms) => (ms >= 60000 ? fmt(ms).replace(/\.\d+$/, '') : `${+(ms / 1000).toFixed(1)}s`);
 function niceStep(range, target) {
   const raw = Math.max(range, 1) / target, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
@@ -300,23 +299,20 @@ function insightTiles(m, chron, s) {
     const memo = chron.filter((x) => x.memo_ms != null).slice(-10);
     const am = memo.length ? memo.reduce((a, x) => a + x.memo_ms, 0) / memo.length : null;
     const ae = memo.length ? memo.reduce((a, x) => a + x.time_ms - x.memo_ms, 0) / memo.length : null;
-    tiles.push(['Avg memo', am === null ? '-' : fmt(am), memo.length ? `exec ${fmt(ae)} · last ${memo.length}` : 'no memo splits yet']);
+    tiles.push(['Avg memo', am === null ? '-' : fmt(am), memo.length ? `Execution ${fmt(ae)}, last ${memo.length} solves` : 'No memo splits yet']);
   } else {
     const avgs = s.avg.filter((v) => v !== null);
-    let imp = ['Improvement', '-', 'needs 24 solves'];
+    let imp = ['Improvement', '-', 'Needs 24 solves'];
     if (chron.length >= 24 && avgs.length >= 2) {
       const d = avgs[0] - avgs.at(-1);
-      imp = ['Improvement', `<em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '−' : '+'}${fmt(Math.abs(d))}</em>`, `${s.label} vs your first ${s.label}`];
+      imp = ['Improvement', `<em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '−' : '+'}${fmt(Math.abs(d))}</em>`, `Latest ${s.label} compared with your first`];
     }
     tiles.push(imp);
     const recent = ok.slice(-50);
     const mean = recent.reduce((a, b) => a + b, 0) / (recent.length || 1);
     const sd = Math.sqrt(recent.reduce((a, v) => a + (v - mean) ** 2, 0) / (recent.length || 1));
-    tiles.push(['Consistency', recent.length >= 5 ? `±${fmt(sd)}` : '-', `std. deviation, last ${Math.min(recent.length, 50)}`]);
+    tiles.push(['Consistency', recent.length >= 5 ? `±${fmt(sd)}` : '-', `Standard deviation of the last ${Math.min(recent.length, 50)}`]);
   }
-  let pbs = 0, pbAt = null, best = null;
-  chron.forEach((x) => { const v = eff(x); if (v !== null && (best === null || v < best)) { best = v; pbs++; pbAt = x.created_at; } });
-  tiles.push(['PBs set', pbs, pbAt ? `latest ${fmtDate(pbAt)}` : 'none yet']);
   // Day streaks in local time
   const days = new Set(chron.map((x) => dayKey(x.created_at)));
   const d = new Date();
@@ -329,12 +325,8 @@ function insightTiles(m, chron, s) {
     if (prev === null || t - prev > 36e5 * 30) run = 1; else if (t - prev > 0) run++;
     prev = t; bestRun = Math.max(bestRun, run);
   }
-  tiles.push(['Day streak', cur ? `${cur} day${cur === 1 ? '' : 's'}` : '-', `best ${bestRun} day${bestRun === 1 ? '' : 's'}`]);
-  tiles.push(['Time solving', fmtDur(chron.reduce((a, x) => a + x.time_ms, 0)), `${days.size} day${days.size === 1 ? '' : 's'} active`]);
-  const p2 = chron.filter((x) => x.penalty === '+2').length, dnf = chron.filter((x) => x.penalty === 'DNF').length;
-  tiles.push(m === 'bld' ? ['DNFs', dnf, `${Math.round(dnf / chron.length * 100)}% of attempts`]
-    : ['Penalties', `${Math.round((p2 + dnf) / chron.length * 100)}%`, `${p2} × +2 · ${dnf} × DNF`]);
-  return tiles.map(([k, v, sub]) => `<div class="ins-tile"><span>${k}</span><b>${v}</b><small>${sub}</small></div>`).join('');
+  tiles.push(['Day streak', cur ? `${cur} day${cur === 1 ? '' : 's'}` : '-', `Best: ${bestRun} day${bestRun === 1 ? '' : 's'}`]);
+  return UI.metrics(tiles);
 }
 
 function progressSvg(root, chron, s, w) {
@@ -388,7 +380,7 @@ function histSvg(root, s, w) {
   counts.forEach((c, i) => {
     const bx = L + i * slot + (slot - bw) / 2, h = (c / max) * (H - T - B);
     const lo = start + i * step, label = i === nb - 1 && ok.at(-1) >= lo + step ? `${fmtAxis(lo)}+` : `${fmtAxis(lo)}–${fmtAxis(lo + step)}`;
-    root._tips.push(`<div class="h">${label}</div>${tipRow('var(--g)', c, `solve${c === 1 ? '' : 's'}`)}<div class="r dim">${Math.round(c / ok.length * 100)}% of successes</div>`);
+    root._tips.push(`<div class="h">${label}</div>${tipRow('var(--accent)', c, `solve${c === 1 ? '' : 's'}`)}<div class="r dim">${Math.round(c / ok.length * 100)}% of successes</div>`);
     if (c) g += `<path class="bar" d="${colPath(bx, H - B - h, bw, h)}"/>`;
     g += `<rect class="hit" data-t="${root._tips.length - 1}" x="${L + i * slot}" y="${T}" width="${slot}" height="${H - T - B}"/>`;
     if (i === top) g += `<text class="cap" x="${bx + bw / 2}" y="${H - B - h - 6}" text-anchor="middle">${c}</text>`;
@@ -407,7 +399,7 @@ function memoSvg(root, chron, w) {
   for (let v = 0; v <= y1; v += step) g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${w - R}" y1="${H - B - y(v)}" y2="${H - B - y(v)}"/><text class="ax" x="${L - 8}" y="${H - B - y(v) + 3.5}" text-anchor="end">${fmtAxis(v)}</text>`;
   list.forEach((s, i) => {
     const bx = L + i * slot + (slot - bw) / 2, hm = y(s.memo_ms), he = y(s.time_ms - s.memo_ms);
-    root._tips.push(`<div class="h">${fmtDate(s.created_at)}${s.penalty === 'DNF' ? ' · DNF' : ''}</div>${tipRow('var(--b)', fmt(s.memo_ms), 'memo')}${tipRow('var(--g)', fmt(s.time_ms - s.memo_ms), 'exec')}<div class="r dim">${fmt(s.time_ms)} total</div>`);
+    root._tips.push(`<div class="h">${fmtDate(s.created_at)}${s.penalty === 'DNF' ? ', DNF' : ''}</div>${tipRow('var(--accent)', fmt(s.memo_ms), 'memo')}${tipRow('var(--good)', fmt(s.time_ms - s.memo_ms), 'exec')}<div class="r dim">${fmt(s.time_ms)} total</div>`);
     g += `<g class="${s.penalty === 'DNF' ? 'dnf' : ''}"><rect class="seg-m" x="${bx}" y="${H - B - hm}" width="${bw}" height="${hm}"/>`;
     if (he > 2) g += `<path class="seg-e" d="${colPath(bx, H - B - hm - he, bw, he - 2)}"/>`;
     g += `</g><rect class="hit" data-t="${root._tips.length - 1}" x="${L + i * slot}" y="${T}" width="${slot}" height="${H - T - B}"/>`;
@@ -450,12 +442,12 @@ function renderInsights(root, list, m) {
   if (!list.length) { root.innerHTML = ''; return; }
   const chron = list.slice().reverse();
   const s = series(chron, m);
-  const wide = root.clientWidth >= 640;
-  root.innerHTML = `<div class="ins-tiles">${insightTiles(m, chron, s)}</div>
-    <div class="card ins-chart"><div class="card-head"><h2>Progression</h2><button type="button" class="zoom-reset"${root._win ? '' : ' hidden'}>Reset zoom</button>${legend([['var(--dim)', 'solve', 'dt'], ['var(--b)', s.label], ['var(--y)', 'PB']])}</div><div class="plot" data-k="prog"></div></div>
+  const wide = (root.clientWidth || root.parentElement.clientWidth) >= 640; // an empty root is hidden
+  root.innerHTML = `${insightTiles(m, chron, s)}
+    <div class="group ins-chart"><div class="group-head"><h2>Progression</h2><button type="button" class="zoom-reset"${root._win ? '' : ' hidden'}>Reset zoom</button>${legend([['var(--dim)', 'solve', 'dt'], ['var(--accent)', s.label], ['var(--warn)', 'PB']])}</div><div class="plot" data-k="prog"></div></div>
     <div class="ins-grid${wide ? ' two' : ''}">
-      <div class="card ins-chart"><div class="card-head"><h2>${m === 'bld' ? 'Memo vs exec' : 'Distribution'}</h2>${m === 'bld' ? legend([['var(--b)', 'memo', 'sq'], ['var(--g)', 'exec', 'sq'], ['var(--dim)', 'faded = DNF', 'sq dim']]) : ''}</div><div class="plot" data-k="${m === 'bld' ? 'memo' : 'hist'}"></div></div>
-      <div class="card ins-chart"><div class="card-head"><h2>Activity</h2><div class="legend heat">less${[0, 1, 2, 3, 4].map((l) => `<i class="lv${l}"></i>`).join('')}more</div></div><div class="plot" data-k="act"></div></div>
+      <div class="group ins-chart"><div class="group-head"><h2>${m === 'bld' ? 'Memo and execution' : 'Distribution'}</h2>${m === 'bld' ? legend([['var(--accent)', 'memo', 'sq'], ['var(--good)', 'exec', 'sq'], ['var(--dim)', 'faded is DNF', 'sq dim']]) : ''}</div><div class="plot" data-k="${m === 'bld' ? 'memo' : 'hist'}"></div></div>
+      <div class="group ins-chart"><div class="group-head"><h2>Activity</h2><div class="legend heat">less${[0, 1, 2, 3, 4].map((l) => `<i class="lv${l}"></i>`).join('')}more</div></div><div class="plot" data-k="act"></div></div>
     </div><div class="tip" hidden></div>`;
   for (const el of root.querySelectorAll('.plot')) {
     const w = Math.max(220, el.clientWidth || 600);
@@ -521,7 +513,7 @@ function onInsightPointer(e) {
   const xh = root.querySelector('.xh');
   xh.setAttribute('x1', p.x(i)); xh.setAttribute('x2', p.x(i)); xh.setAttribute('visibility', 'visible');
   const sv = p.chron[i], f = (v) => (v === null ? '-' : fmt(v));
-  showTip(root, `<div class="h">#${i + 1} · ${fmtDate(sv.created_at)}</div>${tipRow('var(--text)', fmtSolve(sv), 'solve')}${tipRow('var(--b)', f(p.s.avg[i]), p.s.label)}${tipRow('var(--y)', f(p.s.pb[i]), 'PB')}`, e);
+  showTip(root, `<div class="h">Solve ${i + 1}, ${fmtDate(sv.created_at)}</div>${tipRow('var(--text)', fmtSolve(sv), 'solve')}${tipRow('var(--accent)', f(p.s.avg[i]), p.s.label)}${tipRow('var(--warn)', f(p.s.pb[i]), 'PB')}`, e);
 }
 for (const id of ['insights', 'profile-insights']) {
   const root = $(id);
@@ -561,7 +553,7 @@ function sessionDay(t) {
   if (d.toDateString() === y.toDateString()) return 'Yesterday';
   return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() && { year: 'numeric' }) });
 }
-const sessionLabel = (ss) => `${sessionDay(ss.start)} · ${fmtClock(ss.start)}${ss.end - ss.start >= 60e3 ? `–${fmtClock(ss.end)}` : ''}`;
+const sessionLabel = (ss) => `${sessionDay(ss.start)} ${fmtClock(ss.start)}${ss.end - ss.start >= 60e3 ? `–${fmtClock(ss.end)}` : ''}`;
 function bestRolling(n, list) {
   let best = null;
   for (let i = 0; i + n <= list.length; i++) { const a = avgOf(n, list.slice(i, i + n)); if (typeof a === 'number' && (best === null || a < best)) best = a; }
@@ -583,23 +575,16 @@ function renderSessions() {
   const all = sessionsOf(solves);
   if (!all.length) { root.innerHTML = ''; return; }
   const f = (v) => (v === null ? '-' : v === 'DNF' ? 'DNF' : fmt(v));
-  const [cur, ...past] = all, list = cur.solves, sum = sessionSummary(cur, mode);
-  const live = Date.now() - cur.end <= SESSION_GAP;
-  const tiles = mode === 'bld'
-    ? [['Solves', sum.n], ['Success', `${sum.ok}/${sum.n}`], ['Best', f(sum.best)], ['mo3', f(meanOf(3, list))], ['Mean', f(sum.mean)], ['Median', f(sum.median)]]
-    : [['Solves', sum.n], ['Best', f(sum.best)], ['ao5', f(avgOf(5, list))], ['ao12', f(avgOf(12, list))], ['Mean', f(sum.mean)], ['Median', f(sum.median)]];
-  const shown = showAllSessions ? past : past.slice(0, 5);
+  const shown = showAllSessions ? all : all.slice(0, 5);
   const rows = shown.map((ss) => {
     const x = sessionSummary(ss, mode);
     const last = mode === 'bld' ? `${x.ok}/${x.n}` : f(x.avg);
     return `<tr><td>${sessionLabel(ss)}</td><td>${x.n}</td><td>${f(x.best)}</td><td>${f(x.mean)}</td><td>${last}</td></tr>`;
   }).join('');
-  root.innerHTML = `<div class="card sess-card">
-    <div class="card-head"><h2>${live ? 'Current session' : 'Last session'}</h2><span class="sess-when">${sessionLabel(cur)}</span></div>
-    <div class="sess-cur">${tiles.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
-    ${past.length ? `<div class="sess-table"><table><thead><tr><th>Earlier sessions</th><th>Solves</th><th>Best</th><th>Mean</th><th>${mode === 'bld' ? 'Success' : 'Best ao5'}</th></tr></thead><tbody>${rows}</tbody></table></div>
-    ${past.length > 5 ? `<button type="button" class="sess-more">${showAllSessions ? 'Show fewer' : `Show all ${past.length}`}</button>` : ''}` : ''}
-    <p class="sess-note">A new session starts automatically after an hour without solves.</p>
+  root.innerHTML = `<div class="group">
+    <div class="group-head"><h2 title="A new session starts after an hour without solves">Sessions</h2></div>
+    <div class="table-wrap"><table><thead><tr><th>Session</th><th>Solves</th><th>Best</th><th>Mean</th><th>${mode === 'bld' ? 'Success' : 'Best ao5'}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${all.length > 5 ? `<button type="button" class="sess-more">${showAllSessions ? 'Show fewer' : `Show all ${all.length}`}</button>` : ''}
   </div>`;
 }
 $('sessions').onclick = (e) => { if (e.target.closest('.sess-more')) { showAllSessions = !showAllSessions; renderSessions(); } };
@@ -653,7 +638,6 @@ const finishText = (dis) => (dis.name ? `then ${dis.name} perm` : 'then');
 const finishChips = (dis, cls) => (dis.pll ? `<em class="${cls}">${finishText(dis)}</em>` + chips(dis.pll) : '');
 function syncDisguise() {
   document.body.toggleAttribute('data-disguise', disguiseOn && DISGUISE_SETS.has(mode));
-  $('train-disguise').classList.toggle('on', disguiseOn);
   $('train-disguise').setAttribute('aria-pressed', String(disguiseOn));
 }
 $('train-disguise').onclick = (e) => {
@@ -709,8 +693,8 @@ function pickCase() {
 }
 function renderCaseGrid() {
   const sel = trainSel[mode], total = ALGS[mode].length;
-  $('train-pick').textContent = `Choose cases (${sel.size || total}/${total})`;
-  $('train-count').textContent = sel.size ? `${sel.size} of ${total} selected` : `None selected: drilling all ${total}`;
+  $('train-pick').textContent = `Choose cases (${sel.size || total} of ${total})`;
+  $('train-count').textContent = sel.size ? `${sel.size} of ${total} selected` : `None selected, so you get all ${total}`;
   if ($('train-cases').hidden) return;
   $('train-grid').innerHTML = ALGS[mode].map(([id, name]) => `<button type="button" class="case" data-case="${id}" aria-pressed="${sel.has(id)}">${caseSvg(mode, id, 64)}<span>${name}</span></button>`).join('');
 }
@@ -723,14 +707,12 @@ function renderTrainer() {
   const valid = solves.map(eff).filter((v) => v !== null);
   const mean = valid.length ? fmt(valid.reduce((a, b) => a + b, 0) / valid.length) : '-';
   const root = $('train-stats');
-  root.innerHTML = `<div class="stats three">
-      <div class="stat"><span>Attempts</span><b>${solves.length}</b></div>
-      <div class="stat"><span>Cases seen</span><b>${st.size}/${ALGS[mode].length}</b></div>
-      <div class="stat"><span>Mean</span><b>${mean}</b></div>
-    </div>
-    ${rows.length ? `<div class="card"><div class="card-head"><h2>Your cases, slowest first</h2><span class="sess-when">mean of last 5</span></div>
-    <ul class="case-rows">${rows.map((r) => `<li>${caseSvg(mode, r.id, 44)}<div class="cr-name"><b>${r.name}</b>${r.alg ? `<code>${esc(r.alg)}</code>` : ''}</div>
-      <span class="cr-n">${r.n}×${r.dnf ? ` · ${r.dnf} DNF` : ''}</span><span class="cr-best">best ${r.best === null ? '-' : fmt(r.best)}</span><b class="cr-avg">${f(r.avg)}</b></li>`).join('')}</ul></div>` : ''}`;
+  root.innerHTML = !solves.length ? '' : `${UI.metrics([['Attempts', solves.length], ['Cases seen', `${st.size} of ${ALGS[mode].length}`], ['Mean', mean]])}
+    ${rows.length ? `<div class="group"><div class="group-head"><h2 title="Mean of the last 5 solves per case">Slowest cases</h2></div>
+    <ul class="list">${rows.map((r) => `<li>${UI.row({
+      lead: caseSvg(mode, r.id, 44), title: r.name, sub: r.alg ? `<code>${esc(r.alg)}</code>` : '',
+      end: `<span class="row-note">${r.n} solve${r.n === 1 ? '' : 's'}${r.dnf ? `, ${r.dnf} DNF` : ''}</span><b class="row-value">${f(r.avg)}</b>`,
+    })}</li>`).join('')}</ul></div>` : ''}`;
 }
 function showTrainLast(s) {
   const c = caseById(s.mode, s.case_id);
@@ -740,7 +722,7 @@ function showTrainLast(s) {
   const cross = s.mode === 'wcross';
   const alg = cross ? Cube.crossSolution(s.scramble) : c[2];
   const start = cross ? s.scramble : Cube.fmtMoves(Cube.invert(Cube.faceMoves(alg)));
-  el.innerHTML = `<div class="card tl">${caseSvg(s.mode, c[0], 76)}<div class="tl-body"><span>${cross ? 'Shortest solution' : 'That was'}</span><b>${c[1]}</b><div class="alg moves" data-start="${esc(start)}">${chips(alg)}</div></div><b class="tl-time">${fmtSolve(s)}</b></div>`;
+  el.innerHTML = `<div class="tl">${caseSvg(s.mode, c[0], 76)}<div class="tl-body"><h2>${cross ? `Shortest solution: ${crossMoves(c[1])}` : c[1]}</h2><div class="alg moves" data-start="${esc(start)}">${chips(alg)}</div></div></div>`;
 }
 $('train-set').onclick = (e) => {
   const b = e.target.closest('button');
@@ -907,47 +889,47 @@ function renderLearn() {
   if (lv >= 3 && choices.length < 2 && !picked) lesson.picked = id; // nothing to choose between yet
   const all = scopeItems(), total = all.length, learned = all.filter((x) => caseOf(x).lv === 4).length;
   const name = caseById(set, id)[1], nameOf = (x) => caseById(set, x)[1];
-  const tag = learnBoth ? `<span class="ln-set">${SET_SHORT[set]}</span>` : '';
+  const tag = learnBoth ? `<span class="ln-sub">${SET_SHORT[set]}</span>` : '';
   const caseBox = (extra = '') => `<div class="ln-case">${learnSvg(set, id, 104)}<div>${extra}</div></div>`;
   const spot = `<p><b>Spot it:</b> ${esc(info.spot)}</p>`, hold = `<p><b>Hold it:</b> ${esc(info.hold)}</p>`;
   let step;
   if (lv === 1) {
-    step = `<h3><i>2</i>${c.reps ? '' : '<span class="ln-new">New case</span>'}${tag}${esc(name)}</h3>
+    step = `<h3><i>2</i>${c.reps ? '' : UI.badge('New case', 'pb')}${tag}${esc(name)}</h3>
       ${caseBox(spot + hold)}
       <p class="ln-label">The moves <span>guided ${c.reps + 1} of ${GUIDED_REPS}</span></p>
       ${lessonMoves()}
       <p class="note">${esc(info.tip)} Step through with <b>Next</b> (or <kbd>→</kbd>) and copy each move.</p>
       ${lesson.oops ? '<p class="ln-oops">No problem. Solve your cube any way you like, set it up again, and follow the moves from the start. This go doesn\'t count.</p>' : ''}
-      <div class="ln-btns"><button type="button" class="primary" data-ln="ok">✓ Done, my cube is solved</button><button type="button" data-ln="oops">Something went wrong</button></div>
-      ${c.reps ? '' : '<button type="button" class="link ln-skip" data-ln="known">I already know this one</button>'}`;
+      <div class="actions"><button type="button" class="primary" data-ln="ok">Done, my cube is solved</button><button type="button" data-ln="oops">Something went wrong</button></div>
+      ${c.reps ? '' : '<button type="button" class="link" data-ln="known">I already know this one</button>'}`;
   } else if (lv === 2) {
     step = `<h3><i>2</i>${tag}${esc(name)} <span class="ln-sub">from memory</span></h3>
       ${caseBox(hold + `<p class="ln-streak">${dots(c.streak, RECALL_STREAK)} in a row</p>`)}
       ${peeked ? lessonMoves() + `<p class="note">${esc(info.tip)}</p>` : '<p class="ln-ask">Now solve it without looking at the moves.</p>'}
-      <div class="ln-btns">${peeked ? '<button type="button" class="primary" data-ln="help">Done, next case ›</button>'
-        : '<button type="button" class="primary" data-ln="ok">✓ Solved it from memory</button><button type="button" data-ln="peek">Show me the moves</button>'}</div>`;
+      <div class="actions">${peeked ? '<button type="button" class="primary" data-ln="help">Done, next case</button>'
+        : '<button type="button" class="primary" data-ln="ok">Solved it from memory</button><button type="button" data-ln="peek">Show me the moves</button>'}</div>`;
   } else if (!lesson.picked) {
     step = `<h3><i>2</i>${tag}Which case is it?</h3>
       <p class="ln-ask">Look at the top of your cube${set === 'pll2' ? ' and the sides of the top layer' : ''}, then pick its name.</p>
       <div class="ln-choices">${choices.map((x) => `<button type="button" data-pick="${esc(x)}">${esc(nameOf(x))}</button>`).join('')}</div>`;
   } else {
     const right = lesson.picked === id, dis = lesson.dis, aligned = dis ? dis.aligned : !lesson.post;
-    step = `<h3><i>2</i>${tag}${right ? `<span class="ln-yes">✓ Yes,</span> it's ${esc(name)}` : `<span class="ln-no">✗ Not ${esc(nameOf(lesson.picked))}:</span> it's ${esc(name)}`}</h3>
+    step = `<h3><i>2</i>${tag}${right ? `<span class="ln-yes">Yes,</span> it's ${esc(name)}` : `<span class="ln-no">Not ${esc(nameOf(lesson.picked))}:</span> it's ${esc(name)}`}</h3>
       ${caseBox(`<details${right ? '' : ' open'}><summary>Spot it and hold it</summary>${spot}${hold}</details>
         <p>${aligned ? 'It is already held the right way.' : 'First turn the top layer (U) until it matches the picture.'} Then solve it from memory, ${dis ? (dis.pll ? 'and finish the cube with the moves below: the disguised setup only made the OLL case.' : 'and your cube is solved.') : 'and finish with a U turn if the top isn\'t lined up.'}</p>
         ${lv === 3 ? `<p class="ln-streak">${dots(c.streak, RECOGNIZE_STREAK)} recognised and solved in a row</p>` : ''}`)}
       ${peeked ? lessonMoves() : lessonFinish()}
-      <div class="ln-btns">${peeked || !right ? `<button type="button" class="primary" data-ln="help">Done, next case ›</button>${peeked ? '' : '<button type="button" data-ln="peek">Show me the moves</button>'}`
-        : '<button type="button" class="primary" data-ln="ok">✓ Solved it from memory</button><button type="button" data-ln="peek">Show me the moves</button>'}</div>`;
+      <div class="actions">${peeked || !right ? `<button type="button" class="primary" data-ln="help">Done, next case</button>${peeked ? '' : '<button type="button" data-ln="peek">Show me the moves</button>'}`
+        : '<button type="button" class="primary" data-ln="ok">Solved it from memory</button><button type="button" data-ln="peek">Show me the moves</button>'}</div>`;
   }
   const hidden = lv >= 3; // don't give the case away on the map while it's being recognised
   const mapOf = (s) => LEARN[s].order.map((x) => {
     const cl = prog(s).cases[x].lv, cur = s === set && x === id && !hidden;
-    return `<button type="button" class="ln-c${cur ? ' cur' : ''}" data-learn-case="${s}:${esc(x)}">${learnSvg(s, x, 52)}<span>${esc(caseById(s, x)[1])}</span><small class="st${cl}">${LEVEL_NAME[cl]}</small></button>`;
+    return `<button type="button" class="case ln-c${cur ? ' cur' : ''}" data-learn-case="${s}:${esc(x)}">${learnSvg(s, x, 52)}<span>${esc(caseById(s, x)[1])}</span><small class="st${cl}">${LEVEL_NAME[cl]}</small></button>`;
   }).join('');
-  const sets = scopeSets(), started = sets.some((s) => prog(s).turn);
+  const sets = scopeSets();
   root.innerHTML = `
-    <div class="seg small ln-scope" role="tablist" aria-label="What to learn">
+    <div class="seg ln-scope" role="tablist" aria-label="What to learn">
       <button type="button" data-scope="one" aria-selected="${!learnBoth}">Only 2-look ${SET_SHORT[mode]}</button>
       <button type="button" data-scope="both" aria-selected="${learnBoth}">OLL + PLL mixed</button>
     </div>
@@ -955,8 +937,8 @@ function renderLearn() {
       <div class="ln-bar" role="progressbar" aria-label="Cases learned" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${learned}"><i style="width:${(100 * learned) / total}%"></i></div>
       <span>${learned} of ${total} learned</span>
     </div>
-    ${learnFlash ? `<p class="ln-flash ${learnFlash.ok ? 'good' : 'bad'}">${esc(learnFlash.text)}</p>` : ''}
-    <details class="card ln-how"${started ? '' : ' open'}><summary>How learning works</summary>
+    ${learnFlash ? `<p class="notice ${learnFlash.ok ? 'good' : 'bad'}">${esc(learnFlash.text)}</p>` : ''}
+    <details class="help ln-how"><summary>How learning works</summary>
       <p>${sets.map((s) => esc(LEARN[s].intro)).join(' ')} You learn one case at a time:</p>
       <ol><li><b>Guided.</b> The moves are shown, step by step on a cube. You do it ${GUIDED_REPS} times.</li>
         <li><b>From memory.</b> The moves are hidden; you can still peek.</li>
@@ -965,16 +947,16 @@ function renderLearn() {
       <p>At most ${MAX_LEARNING} cases are being learned at once: a new case is only added once one of them is learned. Mistakes send a case back a step, which is how it's meant to work.
         ${learnBoth ? 'OLL and PLL cases take turns; progress is shared with the OLL-only and PLL-only sessions.' : ''}</p>
     </details>
-    <div class="card ln-step">
+    <div class="group ln-step">
       <h3><i>1</i>Set up the case</h3>
       <p>Hold your <b>solved</b> cube with <b>yellow on top</b> and <b>green in front</b>, then turn:</p>
       <div class="alg moves">${chips(lesson.setup)}</div>
       <p class="note">Tap a move to see the cube after it. Cube messed up? Solve it and set up again.</p>
     </div>
-    <div class="card ln-step">${step}</div>
-    <div class="card ln-map">
-      <div class="card-head"><h2>Your cases</h2><button type="button" data-ln="reset">Start over</button></div>
-      ${sets.map((s) => `${learnBoth ? `<h3 class="ln-map-set">2-look ${SET_SHORT[s]}</h3>` : ''}<div class="ln-cases">${mapOf(s)}</div>`).join('')}
+    <div class="group ln-step">${step}</div>
+    <div class="group ln-map">
+      <div class="group-head"><h2>Your cases</h2><button type="button" data-ln="reset">Start over</button></div>
+      ${sets.map((s) => `${learnBoth ? `<h3 class="ln-map-set">2-look ${SET_SHORT[s]}</h3>` : ''}<div class="case-grid">${mapOf(s)}</div>`).join('')}
       <p class="note">Tap a case to practise it next.</p>
     </div>`;
   if (lv === 1) openViewer(root.querySelector('.ln-alg'), -1);
@@ -1071,21 +1053,22 @@ async function load() {
 }
 
 // ---------- list ----------
-function solveItem(s, n, isPb) {
-  const li = document.createElement('li');
-  if (isPb) li.className = 'pb';
-  li.title = s.scramble;
-  const cls = s.penalty === 'DNF' ? 'dnf' : s.penalty === '+2' ? 'p2' : '';
-  const sub = [];
-  if (s.memo_ms != null) sub.push(`memo ${fmt(s.memo_ms)} · exec ${fmt(s.time_ms - s.memo_ms)}`);
-  if (s.edges || s.corners) {
-    sub.push(`<span class="e">${esc(s.edges || '–')}</span> | <span class="c">${esc(s.corners || '–')}</span>`);
-    const chk = memoCheck(s);
-    if (chk) sub.push(chk.ok ? '<span class="memo-ok">memo ✓</span>' : `<span class="memo-bad">memo ✗ · should be ${chk.e} | ${chk.c}</span>`);
-  }
-  if (s.case_id) { const c = caseById(s.mode, s.case_id); if (c) sub.push(`<span class="case-name">${c[1]}</span>`); }
-  li.innerHTML = `<span class="n">${n}.</span><div class="tm"><span class="t ${cls}">${fmtSolve(s)}</span>${sub.length ? `<span class="sub">${sub.join(' · ')}</span>` : ''}</div>`;
-  return li;
+const penClass = (s) => (s.penalty === 'DNF' ? 'dnf' : s.penalty === '+2' ? 'p2' : '');
+const plain = (t) => `<span>${t}</span>`;
+// Memo letters and whether they were right, for blindfolded solves
+function memoDetail(s) {
+  if (!s.edges && !s.corners) return '';
+  const chk = memoCheck(s);
+  return plain(`Edges <b>${esc(s.edges || '–')}</b>`) + plain(`Corners <b>${esc(s.corners || '–')}</b>`)
+    + (!chk ? '' : chk.ok ? '<span class="good">Memo correct</span>' : `<span class="bad">Memo should be ${chk.e} and ${chk.c}</span>`);
+}
+const memoSplit = (s) => (s.memo_ms == null ? '' : plain(`Memo ${fmt(s.memo_ms)}`) + plain(`Execution ${fmt(s.time_ms - s.memo_ms)}`));
+function solveRow(s, n, isPb, { attrs = '', sub = '', end = '' } = {}) {
+  const c = s.case_id && caseById(s.mode, s.case_id);
+  return UI.row({
+    lead: n, attrs, sub: memoSplit(s) + (c ? plain(c[1]) : '') + sub,
+    title: `<span class="time ${penClass(s)}">${fmtSolve(s)}</span>${isPb ? UI.badge('PB', 'pb') : ''}${s.pending ? UI.badge('Saving') : ''}`, end,
+  });
 }
 // Share any solve: time, scramble and (for trainer solves) the case
 const MODE_NAMES = { 222: '2×2', 333: '3×3', 444: '4×4', 555: '5×5', 666: '6×6', 777: '7×7', bld: 'Blindfolded', cross: 'White cross', f2l: 'F2L', ollstep: 'OLL', wcross: 'White cross trainer', oll2: '2-look OLL', pll2: '2-look PLL', oll: 'OLL', pll: 'PLL' };
@@ -1102,7 +1085,7 @@ async function shareSolve(s, btn) {
     else {
       await navigator.clipboard.writeText(`${text}\n${url}`);
       const label = btn.textContent;
-      btn.textContent = '✓';
+      btn.textContent = 'Copied';
       setTimeout(() => { btn.textContent = label; }, 1500);
     }
   } catch { /* share sheet dismissed */ }
@@ -1118,71 +1101,95 @@ function render() {
     renderInsights($('insights'), solves, mode);
     renderSessions();
   }
+  renderLast();
   const ul = $('list');
-  if (!solves.length) { ul.innerHTML = '<li class="empty">No solves yet</li>'; return; }
-  ul.innerHTML = '';
+  if (!solves.length) { ul.innerHTML = UI.empty('Your times show up here after your first solve.'); return; }
   const pb = isTrain() ? null : bestSolve();
   // Session dividers above the newest solve of each session
   const byFastest = solveSort === 'fastest';
   const starts = new Map(isTrain() || byFastest ? [] : sessionsOf(solves).map((ss) => [ss.solves[0], ss]));
-  const shown = byFastest
-    ? solves.map((s, i) => [s, i]).sort((a, b) => (eff(a[0]) ?? Infinity) - (eff(b[0]) ?? Infinity) || a[1] - b[1])
-    : solves.map((s, i) => [s, i]);
-  shown.forEach(([s, i]) => {
-    const ss = starts.get(s);
-    if (ss) {
-      const x = sessionSummary(ss, mode);
-      ul.insertAdjacentHTML('beforeend', `<li class="sess-div"><span>${sessionLabel(ss)}</span><span>${x.n} solve${x.n === 1 ? '' : 's'}${x.mean === null ? '' : ` · mean ${fmt(x.mean)}`}</span></li>`);
-    }
-    const li = solveItem(s, solves.length - i, s === pb);
-    if (s.pending) {
-      li.classList.add('pending');
-      li.insertAdjacentHTML('beforeend', '<span class="pending-tag" title="Will be saved when the server is reachable">saving…</span>');
-      ul.appendChild(li);
-      return;
-    }
-    for (const p of ['+2', 'DNF']) {
-      const b = document.createElement('button');
-      b.textContent = p;
-      b.className = s.penalty === p ? 'on' : '';
-      b.onclick = () => setPenalty(s.id, s.penalty === p ? null : p);
-      li.appendChild(b);
-    }
-    const share = document.createElement('button');
-    share.textContent = '↗';
-    share.setAttribute('aria-label', 'Share solve');
-    share.title = canShare() ? 'Share solve' : 'Copy solve to clipboard';
-    share.onclick = () => shareSolve(s, share);
-    li.appendChild(share);
-    if (!isTrain() && s.scramble) {
-      const use = document.createElement('button');
-      use.textContent = '⟲';
-      use.setAttribute('aria-label', 'Use this scramble');
-      use.title = 'Use this solve\'s scramble as the current scramble';
-      use.onclick = () => {
-        if (state !== 'idle' && state !== 'stopped') return;
-        if (challenge) { challenge = null; showBanner(); }
-        closeViewer();
-        scramble = s.scramble;
-        $('scramble').innerHTML = chips(scramble);
-        hideMemoResult();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      };
-      li.appendChild(use);
-    }
-    const del =document.createElement('button');
-    del.textContent = '✕';
-    del.className = 'danger';
-    del.setAttribute('aria-label', 'Delete solve');
-    del.onclick = async () => {
-      const c = s.case_id && caseById(s.mode, s.case_id);
-      const what = `${fmtSolve(s)}${c ? ` (${c[1]})` : ''} from ${sessionDay(s.created_at).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())} at ${fmtClock(s.created_at)}`;
-      if (await askConfirm('Delete this solve?', `${what} will be removed for good. This can't be undone.`)) removeSolve(s.id);
-    };
-    li.appendChild(del);
-    ul.appendChild(li);
-  });
+  const shown = solves.map((s, i) => [s, i]);
+  if (byFastest) shown.sort((a, b) => (eff(a[0]) ?? Infinity) - (eff(b[0]) ?? Infinity) || a[1] - b[1]);
+  ul.innerHTML = shown.slice(0, solveLimit).map(([s, i]) => {
+    const ss = starts.get(s), mean = ss && sessionSummary(ss, mode).mean;
+    const head = ss ? `<li class="list-head"><span>${sessionLabel(ss)}</span>${mean === null ? '' : `<span>Mean ${fmt(mean)}</span>`}</li>` : '';
+    return `${head}<li>${solveRow(s, solves.length - i, s === pb, { attrs: `data-solve="${i}"` })}</li>`;
+  }).join('') + (shown.length > solveLimit ? '<li><button type="button" id="solves-more">Show more</button></li>' : '');
 }
+const SOLVE_PAGE = 50;
+let solveLimit = SOLVE_PAGE;
+$('list').onclick = (e) => {
+  if (e.target.closest('#solves-more')) { solveLimit += SOLVE_PAGE; render(); return; }
+  const b = e.target.closest('[data-solve]');
+  if (b && (state === 'idle' || state === 'stopped')) openSolve(solves[b.dataset.solve]);
+};
+
+// ---------- actions on one solve ----------
+const sameSolve = (a, b) => a === b || (a.id != null && a.id === b.id) || (!!a.client_id && a.client_id === b.client_id);
+async function deleteSolve(s) {
+  const c = s.case_id && caseById(s.mode, s.case_id);
+  const what = `${fmtSolve(s)}${c ? ` (${c[1]})` : ''} from ${sessionDay(s.created_at).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())} at ${fmtClock(s.created_at)}`;
+  if (!(await askConfirm('Delete this solve?', `${what} will be removed for good.`))) return false;
+  await removeSolve(s.id);
+  return true;
+}
+// Penalty and delete buttons under the timer, for the solve that was just finished
+let lastDone = false;
+function renderLast() {
+  const s = lastDone && solves[0];
+  $('last-actions').hidden = !s;
+  $('hint').hidden = !!s;
+  if (!s) return;
+  for (const b of $('last-actions').children) { b.disabled = !!s.pending; b.setAttribute('aria-pressed', String(b.dataset.last === s.penalty)); }
+  if (state === 'idle') timerEl.textContent = fmtSolve(s);
+}
+$('last-actions').onclick = async (e) => {
+  const b = e.target.closest('[data-last]'), s = solves[0];
+  if (!b || !s || state !== 'idle') return;
+  b.blur();
+  if (b.dataset.last !== 'delete') { setPenalty(s.id, s.penalty === b.dataset.last ? null : b.dataset.last); return; }
+  if (!(await deleteSolve(s))) return;
+  lastDone = false;
+  timerEl.textContent = '0.00';
+  renderLast();
+};
+let openedSolve = null;
+function openSolve(s) {
+  openedSolve = s;
+  $('solve-time').textContent = fmtSolve(s);
+  $('solve-info').innerHTML = plain(`${sessionDay(s.created_at)} ${fmtClock(s.created_at)}`) + memoSplit(s) + memoDetail(s);
+  $('solve-scramble').innerHTML = s.scramble ? chips(s.scramble) : '';
+  $('solve-use').hidden = isTrain() || !s.scramble;
+  $('solve-share').textContent = canShare() ? 'Share' : 'Copy to share';
+  for (const b of $('solve-dialog').querySelectorAll('[data-solve-pen]')) {
+    b.disabled = !!s.pending;
+    b.setAttribute('aria-pressed', String(b.dataset.solvePen === s.penalty));
+  }
+  $('solve-delete').disabled = !!s.pending;
+  if (!$('solve-dialog').open) $('solve-dialog').showModal();
+}
+$('solve-close').onclick = () => $('solve-dialog').close();
+$('solve-dialog').addEventListener('close', closeViewer);
+$('solve-dialog').addEventListener('click', async (e) => {
+  if (e.target === $('solve-dialog')) { $('solve-dialog').close(); return; }
+  const b = e.target.closest('[data-solve-pen]');
+  if (!b) return;
+  const pen = b.dataset.solvePen;
+  await setPenalty(openedSolve.id, openedSolve.penalty === pen ? null : pen);
+  const s = solves.find((x) => sameSolve(x, openedSolve));
+  if (s && $('solve-dialog').open) openSolve(s);
+});
+$('solve-share').onclick = (e) => shareSolve(openedSolve, e.currentTarget);
+$('solve-delete').onclick = () => { $('solve-dialog').close(); deleteSolve(openedSolve); };
+$('solve-use').onclick = () => {
+  $('solve-dialog').close();
+  if (challenge) { challenge = null; showBanner(); }
+  closeViewer();
+  scramble = openedSolve.scramble;
+  $('scramble').innerHTML = chips(scramble);
+  hideMemoResult();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 // Guests keep solves per mode in localStorage on this device; they're uploaded when the user logs in
 const GUEST_KEY = 'guest-solves';
 const guestSolves = (() => {
@@ -1250,12 +1257,13 @@ function renderMemo() {
   const card = $('parity-card'), badge = $('parity-state'), check = $('memo-check');
   check.textContent = '';
   check.className = 'memo-check';
-  if (!e && !c) { card.className = 'card parity'; badge.textContent = 'Enter memo'; return; }
+  if (!e && !c) { card.className = 'group parity'; badge.hidden = true; return; }
   const odd = (e || c) % 2 === 1;
-  card.className = 'card parity ' + (odd ? 'needed' : 'clear');
-  badge.textContent = odd ? 'Parity needed' : 'No parity';
+  card.className = 'group parity ' + (odd ? 'needed' : '');
+  badge.hidden = !odd;
+  badge.textContent = odd ? 'Needed' : '';
   if (e && c && e % 2 !== c % 2) {
-    check.textContent = 'Edge and corner target counts differ in parity. Double-check your memo.';
+    check.textContent = 'Edges and corners must both have an odd or both an even number of letters. Check your memo.';
     check.className = 'memo-check warn';
   }
 }
@@ -1303,7 +1311,7 @@ $('memo-verify').onclick = () => {
   const e = letters(memoInputs.edges.value), c = letters(memoInputs.corners.value);
   if (!e && !c) return showMemoResult('Type your memo first.');
   const okE = Cube.memoSolves(scramble, 'e', e), okC = Cube.memoSolves(scramble, 'c', c);
-  const tag = (ok, label) => `<span class="${ok ? 'memo-ok' : 'memo-bad'}">${ok ? '✓' : '✗'} ${label}</span>`;
+  const tag = (ok, label) => `<span class="${ok ? 'good' : 'bad'}">${label} ${ok ? 'correct' : 'wrong'}</span>`;
   showMemoResult(`${tag(okE, 'Edges')} ${tag(okC, 'Corners')}${okE && okC ? '<small>Your memo solves this scramble.</small>' : '<small>Wrong pieces or order. Try again, or show the solution.</small>'}`);
 };
 $('memo-reveal').onclick = () => {
@@ -1400,7 +1408,7 @@ function startRun() {
   clearInterval(inspectTimer);
   if (!useInspection()) inspectPenalty = null;
   memoAt = null;
-  setSplit(mode === 'bld' ? 'memo' : '');
+  setSplit(mode === 'bld' ? 'Memo' : '');
   startTime = performance.now();
   setState('running');
   setMemoPhase(mode === 'bld');
@@ -1421,7 +1429,7 @@ async function stopRun() {
     body.memo_ms = memoAt;
     body.edges = memoInputs.edges.value;
     body.corners = memoInputs.corners.value;
-    setSplit(memoAt === null ? '' : `memo ${fmt(memoAt)} · exec ${fmt(ms - memoAt)}`);
+    setSplit(memoAt === null ? '' : `Memo ${fmt(memoAt)}, execution ${fmt(ms - memoAt)}`);
   }
   newScramble();
   // Queue first so the solve survives a failed request, a deploy or a reload
@@ -1432,6 +1440,7 @@ async function stopRun() {
   isPb = eff(p) !== null && prevBest && eff(p) < eff(prevBest);
   if (!guest) savePending([...loadPending(), p]);
   solves.unshift(p);
+  lastDone = true;
   if (guest) { guestSolves[mode] = solves; saveGuest(); }
   render();
   if (mode === 'bld') clearMemo();
@@ -1556,7 +1565,7 @@ function press() {
     if (mode === 'bld' && memoAt === null) {
       memoAt = Math.round(performance.now() - startTime);
       splitAt = performance.now();
-      setSplit(`memo ${fmt(memoAt)} · executing`);
+      setSplit(`Memo ${fmt(memoAt)}`);
       setMemoPhase(false);
       return;
     }
@@ -1644,9 +1653,11 @@ function setMode(m) {
   syncLearn();
   learnV++;
   solves = [];
+  lastDone = false;
+  solveLimit = SOLVE_PAGE;
   render();
   newScramble();
-  if (authed()) load().catch((e) => { $('list').innerHTML = `<li class="empty">Failed to load: ${esc(e.message)}</li>`; });
+  if (authed()) load().catch((e) => { $('list').innerHTML = UI.empty(`Failed to load: ${esc(e.message)}`); });
   else { solves = guestSolves[m] || []; render(); }
 }
 document.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
@@ -1688,7 +1699,6 @@ function goGuest() {
   $('who').textContent = '';
   document.body.dataset.auth = 'guest';
   setMode(PAGES.includes(modeFromHash()) ? modeFromHash() : mode);
-  $('daily-btn').classList.remove('done');
   refreshDaily();
   applyDailyLink();
 }
@@ -1740,12 +1750,37 @@ $('auth-form').onsubmit = async (e) => {
   } catch (err) { $('auth-error').textContent = err.message; }
   btn.disabled = false;
 };
-const toggleMenu = (open) => {
-  $('user-menu').classList.toggle('open', open);
-  $('user-btn').setAttribute('aria-expanded', String(open));
-};
-$('user-btn').onclick = (e) => { e.stopPropagation(); toggleMenu(!$('user-menu').classList.contains('open')); };
-document.addEventListener('click', (e) => { if (!e.target.closest('.user')) toggleMenu(false); });
+// Header menus: each .menu-wrap holds a button followed by its .menu
+function toggleMenu(open, wrap = null) {
+  for (const w of document.querySelectorAll('.menu-wrap')) {
+    const on = open && w === wrap;
+    w.querySelector('.menu').classList.toggle('open', on);
+    w.firstElementChild.setAttribute('aria-expanded', String(on));
+  }
+}
+for (const w of document.querySelectorAll('.menu-wrap')) {
+  w.firstElementChild.onclick = () => toggleMenu(!w.querySelector('.menu').classList.contains('open'), w);
+}
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu-wrap')) toggleMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMenu(false); });
+
+// ---------- theme (applyTheme is in index.html, so it runs before the first paint) ----------
+function syncTheme() {
+  const theme = document.documentElement.dataset.theme || 'system';
+  $('theme-btn').innerHTML = UI.icon(theme);
+  document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themePick === theme)));
+}
+document.querySelectorAll('[data-theme-pick]').forEach((b) => {
+  b.insertAdjacentHTML('afterbegin', UI.icon(b.dataset.themePick));
+  b.onclick = () => {
+    if (b.dataset.themePick === 'system') localStorage.removeItem('theme'); else localStorage.setItem('theme', b.dataset.themePick);
+    applyTheme(b.dataset.themePick);
+    syncTheme();
+    toggleMenu(false);
+    $('theme-btn').blur();
+  };
+});
+syncTheme();
 $('logout').onclick = async () => {
   toggleMenu(false);
   await api('POST', '/api/logout').catch(() => {});
@@ -1813,7 +1848,7 @@ function showBanner() {
   $('ch-banner').hidden = !challenge;
   $('challenges').hidden = !!challenge;
   document.body.classList.toggle('challenge-active', !!challenge);
-  if (challenge) $('ch-banner-text').innerHTML = `<b>${challenge.kind === 'daily' ? 'Daily scramble' : 'Race'}</b> · one attempt, it counts when you stop the timer`;
+  if (challenge) $('ch-banner-text').innerHTML = `<b>${challenge.kind === 'daily' ? 'Daily scramble' : 'Race'}</b> You get one attempt.`;
 }
 function startChallenge(v) {
   $('challenge-dialog').close();
@@ -1852,9 +1887,8 @@ function updateDaily(v) {
   const done = v.results.filter((r) => r.done), mine = v.results.find((r) => r.me && r.done);
   const rank = mine ? rankResults(v.results).indexOf(v.results.find((r) => r.me)) + 1 : 0;
   $('daily-sub').textContent = mine
-    ? `You: ${fmtSolve(mine)} · #${rank} of ${done.length}`
-    : done.length ? `${done.length} played today · your turn` : 'Same scramble for everyone today';
-  $('daily-btn').classList.toggle('done', !!mine);
+    ? `You did ${fmtSolve(mine)}, #${rank} of ${done.length}`
+    : done.length ? `${done.length} played today` : 'Same scramble for everyone today';
 }
 async function refreshDaily() {
   try { updateDaily(await fetchDaily()); } catch { /* offline */ }
@@ -1865,24 +1899,25 @@ function renderChallenge() {
   const daily = v.kind === 'daily', allDone = v.results.length > 1 && v.results.every((r) => r.done);
   $('ch-title').textContent = daily ? 'Daily scramble' : `Race${v.created_by ? ` by ${v.created_by}` : ''}`;
   $('ch-sub').textContent = daily
-    ? `${new Date(v.day + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · one attempt each. Times show once you've done yours.${isGuest() ? " You're not logged in: your result stays on this device until you log in or sign up, then it's saved." : ''}`
+    ? `${new Date(v.day + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${v.done ? '' : ". One attempt each. Times show once you've done yours."}${isGuest() ? " Log in to save your result." : ''}`
     : v.done ? (allDone ? 'Everyone finished.' : 'Waiting for the others. This updates by itself.') : 'Solve it, then see how everyone did.';
   $('ch-share').hidden = daily;
   $('ch-link').textContent = raceUrl(v.code);
   $('ch-start').hidden = v.done;
-  $('ch-start').textContent = daily ? 'Start: one attempt' : 'Start solve';
+  $('ch-start').textContent = daily ? 'Start my attempt' : 'Start solve';
   $('ch-share-daily').hidden = !daily;
   $('ch-share-daily').textContent = v.done ? 'Share my result' : 'Share with friends';
   const ranked = rankResults(v.results);
   const winner = !daily && allDone && resultMs(ranked[0]) !== null ? ranked[0] : null;
   $('ch-results').innerHTML = ranked.length ? ranked.map((r, i) => {
     const val = r.time_ms !== null ? fmtSolve(r) : r.done ? 'finished' : 'solving…';
-    const pen = r.me && r.done ? ['+2', 'DNF'].map((p) => `<button type="button" data-pen="${p}" class="${r.penalty === p ? 'on' : ''}">${p}</button>`).join('') : '';
-    return `<li class="${r.me ? 'me' : ''}${r === winner ? ' win' : ''}">
-      <span class="rank">${r.done && r.time_ms !== null ? i + 1 : '·'}</span>
-      <span class="ch-who"><span class="avatar static">${esc(r.username[0].toUpperCase())}</span>${esc(r.username)}${r.username === me ? ' (you)' : ''}${r.guest ? ' <small class="ch-guest">not saved</small>' : ''}${r === winner ? ' 🏆' : ''}</span>
-      ${pen}<b class="val ${r.time_ms === null ? 'wait' : ''}">${val}</b></li>`;
-  }).join('') : '<li class="empty">Nobody has done this one yet</li>';
+    const pen = r.me && r.done ? ['+2', 'DNF'].map((p) => `<button type="button" data-pen="${p}" aria-pressed="${r.penalty === p}">${p}</button>`).join('') : '';
+    const place = r.done && r.time_ms !== null ? i + 1 : '–';
+    return `<li>${UI.row({
+      lead: place, title: UI.avatar(esc(r.username)) + `<span>${esc(r.username)}${r.username === me ? ' (you)' : ''}</span>` + (r === winner ? UI.badge('Winner', 'pb') : ''),
+      end: `${pen}<b class="row-value ${r.time_ms === null ? 'wait' : ''}">${val}</b>`,
+    })}</li>`;
+  }).join('') : UI.empty('Nobody has done this one yet');
 }
 async function openChallenge(v) {
   chView = v;
@@ -1970,12 +2005,13 @@ async function loadRaces() {
   const ul = $('race-list');
   try {
     const list = await api('GET', '/api/races');
-    if (!list.length) { ul.innerHTML = '<li class="empty">No races yet. Start one and send the link to a friend.</li>'; return; }
+    if (!list.length) { ul.innerHTML = UI.empty('No races yet. Start one and send the link to a friend.'); return; }
     ul.innerHTML = list.map((r) => {
-      const status = !r.done ? ['Your turn', 'turn'] : r.finished < r.players ? ['Waiting', 'wait'] : ['Done', 'done'];
-      return `<li><button type="button" class="race-row" data-code="${esc(r.code)}">
-        <span class="race-st ${status[1]}">${status[0]}</span>
-        <span class="race-info"><b>${r.created_by === $('who').textContent ? 'Your race' : `${esc(r.created_by || '?')}'s race`}</b><small>${fmtDate(r.created_at)} · ${r.finished}/${r.players} finished</small></span></button></li>`;
+      const mine = r.created_by === $('who').textContent;
+      return `<li>${UI.row({
+        attrs: `data-code="${esc(r.code)}"`, title: (mine ? 'Your race' : `${esc(r.created_by || '?')}'s race`) + (r.done ? '' : UI.badge('Your turn', 'pb')),
+        sub: plain(`${r.finished} of ${r.players} finished`), end: `<span class="row-note">${fmtDate(r.created_at)}</span>`,
+      })}</li>`;
     }).join('');
   } catch (e) { $('race-error').textContent = e.message; }
 }
@@ -2025,7 +2061,21 @@ let boardCat = 'single';
 let boardRows = [];
 const segSelect = (id, attr, val) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-selected', String(b.dataset[attr] === val)));
 
+// Notation page: a cube with an arrow for every move the 3×3 model can draw
+const NOTATION = [
+  ['Faces', [['U', 'Top'], ['F', 'Front'], ['R', 'Right'], ['D', 'Bottom'], ['B', 'Back'], ['L', 'Left']]],
+  ['Direction', [['R', 'Clockwise'], ["R'", 'Counter-clockwise'], ['R2', 'Half turn']]],
+  ['Two layers', [['Rw', 'Right two layers, also written r'], ['Uw', 'Top two layers'], ['Fw', 'Front two layers']]],
+  ['Middle layers', [['M', 'Turns like L'], ['E', 'Turns like D'], ['S', 'Turns like F']]],
+  ['Whole cube', [['x', 'Turns like R'], ['y', 'Turns like U'], ['z', 'Turns like F']]],
+];
+function renderNotation() {
+  const tile = ([m, text]) => `<li>${Cube.cubeSvg(Cube.solved(), { size: 104, move: m, back: 'DBL'.includes(m) })}<b>${m}</b><span>${text}</span></li>`;
+  $('notation-groups').innerHTML = NOTATION.map(([name, moves]) => `<section class="group"><h2>${name}</h2><ul class="move-grid">${moves.map(tile).join('')}</ul></section>`).join('')
+    + '<section class="group"><h2>Bigger cubes</h2><p><b>3Rw</b> turns the right three layers. <b>2R</b> turns only the second layer from the right.</p></section>';
+}
 function showNotation() {
+  if (!$('notation-groups').children.length) renderNotation();
   document.body.dataset.mode = 'notation';
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === 'notation')));
   history.replaceState(null, '', '#notation');
@@ -2040,13 +2090,13 @@ function showBoard() {
 async function loadBoard() {
   const ev = boardEvent;
   segSelect('board-event', 'event', ev);
-  $('board-cat').innerHTML = CATS[ev].map(([k, label]) => `<button type="button" data-cat="${k}" aria-pressed="${k === boardCat}">${label}</button>`).join('');
+  $('board-cat').innerHTML = CATS[ev].map(([k, label]) => `<button type="button" data-cat="${k}" aria-selected="${k === boardCat}">${label}</button>`).join('');
   try {
     const { users } = await api('GET', `/api/leaderboard?mode=${ev}`);
     if (ev !== boardEvent) return;
     boardRows = users;
     renderBoard();
-  } catch (e) { $('board-list').innerHTML = `<li class="empty">Failed to load: ${esc(e.message)}</li>`; }
+  } catch (e) { $('board-list').innerHTML = UI.empty(`Failed to load: ${esc(e.message)}`); }
 }
 function renderBoard() {
   const cat = boardCat;
@@ -2058,17 +2108,15 @@ function renderBoard() {
     rows = boardRows.filter((u) => u[cat] != null).sort((a, b) => a[cat] - b[cat]);
   }
   const ol = $('board-list');
-  if (!rows.length) { ol.innerHTML = '<li class="empty">Nobody has a result here yet. Be the first!</li>'; return; }
+  if (!rows.length) { ol.innerHTML = UI.empty('Nobody has a result here yet.'); return; }
   const me = $('who').textContent;
   ol.innerHTML = rows.map((u, i) => {
     const value = cat === 'success' ? `${Math.round(u.rate * 100)}%` : fmt(u[cat]);
     const extra = cat === 'success' ? `${u.successes}/${u.solves} solved` : `${u.solves} solve${u.solves === 1 ? '' : 's'}`;
-    return `<li class="${u.username === me ? 'me' : ''}${i < 3 ? ' top top' + (i + 1) : ''}">
-      <span class="rank">${i + 1}</span>
-      <button type="button" class="who-link" data-user="${esc(u.username)}"><span class="avatar static">${esc(u.username[0].toUpperCase())}</span>${esc(u.username)}</button>
-      <span class="extra">${extra}</span>
-      <b class="val">${value}</b>
-    </li>`;
+    return `<li>${UI.row({
+      lead: i + 1, attrs: `data-user="${esc(u.username)}"`, title: UI.avatar(esc(u.username)) + `<span>${esc(u.username)}${u.username === me ? ' (you)' : ''}</span>`,
+      end: `<span class="row-note">${extra}</span><b class="row-value">${value}</b>`,
+    })}</li>`;
   }).join('');
 }
 $('board-event').onclick = (e) => {
@@ -2082,10 +2130,10 @@ $('board-cat').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   boardCat = b.dataset.cat;
-  document.querySelectorAll('#board-cat button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  document.querySelectorAll('#board-cat button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
   renderBoard();
 };
-$('board-list').onclick = (e) => { const b = e.target.closest('.who-link'); if (b) openProfile(b.dataset.user, boardEvent); };
+$('board-list').onclick = (e) => { const b = e.target.closest('[data-user]'); if (b) openProfile(b.dataset.user, boardEvent); };
 
 let profileUser = '';
 async function openProfile(username, ev) {
@@ -2100,20 +2148,15 @@ async function openProfile(username, ev) {
   try {
     const data = await api('GET', `/api/users/${encodeURIComponent(username)}/solves?mode=${ev}`);
     if (profileUser !== username) return;
-    $('profile-stats').innerHTML = statsHtml(data.solves, ev);
+    $('profile-stats').innerHTML = data.solves.length ? statsHtml(data.solves, ev) : '';
     renderInsights($('profile-insights'), data.solves, ev);
     const ul = $('profile-list');
-    if (!data.solves.length) { ul.innerHTML = '<li class="empty">No solves yet</li>'; return; }
+    if (!data.solves.length) { ul.innerHTML = UI.empty('No solves yet'); return; }
     const pb = bestSolve(data.solves);
-    data.solves.forEach((s, i) => {
-      const li = solveItem(s, data.solves.length - i, s === pb);
-      const date = document.createElement('span');
-      date.className = 'date';
-      date.textContent = new Date(s.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-      li.appendChild(date);
-      ul.appendChild(li);
-    });
-  } catch (e) { $('profile-list').innerHTML = `<li class="empty">${esc(e.message)}</li>`; }
+    ul.innerHTML = data.solves.map((s, i) => `<li title="${esc(s.scramble)}">${solveRow(s, data.solves.length - i, s === pb, {
+      sub: memoDetail(s), end: `<span class="row-note">${new Date(s.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>`,
+    })}</li>`).join('');
+  } catch (e) { $('profile-list').innerHTML = UI.empty(`${esc(e.message)}`); }
 }
 $('profile-event').onclick = (e) => { const b = e.target.closest('button'); if (b) openProfile(profileUser, b.dataset.event); };
 $('profile-close').onclick = () => $('profile-dialog').close();

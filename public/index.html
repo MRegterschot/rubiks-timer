@@ -3,38 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#07080c">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111315">
   <title>Cube Timer</title>
+  <script>
+    // Runs before the first paint, so a chosen theme doesn't flash
+    function applyTheme(theme) {
+      const root = document.documentElement, fixed = theme === 'light' || theme === 'dark';
+      if (fixed) root.dataset.theme = theme; else delete root.dataset.theme;
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+        m.content = (fixed ? theme === 'dark' : m.media.includes('dark')) ? '#111315' : '#ffffff';
+      });
+    }
+    try { applyTheme(localStorage.getItem('theme')); } catch { /* storage blocked: follow the system */ }
+  </script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'><g rx='2'><rect x='1' y='1' width='8' height='8' rx='2' fill='%23ff3b5c'/><rect x='11' y='1' width='8' height='8' rx='2' fill='%23ffd23f'/><rect x='21' y='1' width='8' height='8' rx='2' fill='%2333d17a'/><rect x='1' y='11' width='8' height='8' rx='2' fill='%233d8bff'/><rect x='11' y='11' width='8' height='8' rx='2' fill='%23f4f6fb'/><rect x='21' y='11' width='8' height='8' rx='2' fill='%23ff8a2b'/><rect x='1' y='21' width='8' height='8' rx='2' fill='%2333d17a'/><rect x='11' y='21' width='8' height='8' rx='2' fill='%23ff3b5c'/><rect x='21' y='21' width='8' height='8' rx='2' fill='%23ffd23f'/></g></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body data-state="idle" data-mode="333" data-auth="pending">
-  <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
-
   <header class="chrome">
     <div class="brand">
       <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <h1>cube<span>timer</span></h1>
+      <h1>Cube Timer</h1>
     </div>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-mode="333">3×3</button>
+      <button role="tab" data-mode="333">Timer</button>
       <button role="tab" data-mode="bld">Blindfolded</button>
       <button role="tab" data-mode="train">Trainer</button>
       <button role="tab" data-mode="board">Leaderboard</button>
       <button role="tab" data-mode="notation">Notation</button>
     </nav>
     <div class="right">
-      <button id="login-btn" type="button" class="login-btn guest-only">Log in</button>
-      <div class="user in-only">
+      <div class="menu-wrap">
+        <button id="theme-btn" type="button" class="icon" aria-haspopup="true" aria-expanded="false" aria-label="Theme" title="Theme"></button>
+        <div id="theme-menu" class="menu" role="menu">
+          <button type="button" role="menuitemradio" data-theme-pick="system">System</button>
+          <button type="button" role="menuitemradio" data-theme-pick="light">Light</button>
+          <button type="button" role="menuitemradio" data-theme-pick="dark">Dark</button>
+        </div>
+      </div>
+      <button id="login-btn" type="button" class="guest-only">Log in</button>
+      <div class="menu-wrap in-only">
         <button id="user-btn" class="avatar" aria-haspopup="true" aria-expanded="false" aria-label="Account"></button>
-        <div id="user-menu" class="user-menu" role="menu">
+        <div id="user-menu" class="menu" role="menu">
           <div class="who">Signed in as <b id="who"></b></div>
           <button id="account-open" role="menuitem">Password &amp; recovery</button>
           <button id="logout" role="menuitem">Log out</button>
@@ -46,9 +64,8 @@
   <section id="auth" class="auth">
     <form id="auth-form" class="auth-card" novalidate>
       <div class="logo big" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <h2 class="auth-title">Your solves, every device</h2>
-      <p class="auth-sub">Log in to save your times. Same account on your phone and laptop.</p>
-      <p id="auth-reason" class="auth-reason" hidden></p>
+      <h2>Save your solves to an account</h2>
+      <p id="auth-reason" class="notice" hidden></p>
       <div class="seg" role="tablist">
         <button type="button" role="tab" data-auth-mode="login" aria-selected="true">Log in</button>
         <button type="button" role="tab" data-auth-mode="register" aria-selected="false">Sign up</button>
@@ -57,7 +74,7 @@
       <label class="field reset-only"><span>Recovery code</span><input id="auth-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"></label>
       <label class="field"><span id="auth-pass-label">Password</span><input id="auth-pass" name="password" type="password" autocomplete="current-password" required></label>
       <p id="auth-error" class="auth-error" role="alert"></p>
-      <button id="auth-submit" class="primary" type="submit">Log in</button>
+      <button id="auth-submit" class="primary wide-btn" type="submit">Log in</button>
       <button id="auth-forgot" class="link" type="button">Forgot password?</button>
       <p class="reset-only auth-note">Lost your recovery code too? Ask the admin to reset your password.</p>
       <button id="auth-guest" class="link" type="button">Continue without an account</button>
@@ -65,25 +82,25 @@
   </section>
 
   <dialog id="confirm-dialog" class="dialog narrow">
-    <h2 id="confirm-title" class="confirm-title"></h2>
+    <h2 id="confirm-title"></h2>
     <p id="confirm-text" class="dialog-sub"></p>
-    <div class="confirm-btns">
+    <div class="actions end">
       <button id="confirm-no" type="button" autofocus>Cancel</button>
-      <button id="confirm-yes" type="button" class="danger-solid">Delete</button>
+      <button id="confirm-yes" type="button" class="danger">Delete</button>
     </div>
   </dialog>
 
   <dialog id="account-dialog" class="dialog">
     <div class="dialog-head">
       <h2>Password &amp; recovery</h2>
-      <button id="account-close" class="icon" aria-label="Close">✕</button>
+      <button id="account-close" class="icon" aria-label="Close"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <form id="pw-form" class="acct-form" novalidate>
       <h3>Change password</h3>
       <label class="field"><span>Current password</span><input id="pw-current" type="password" autocomplete="current-password" required></label>
       <label class="field"><span>New password</span><input id="pw-new" type="password" autocomplete="new-password" minlength="8" required></label>
       <p id="pw-msg" class="auth-error" role="alert"></p>
-      <button class="primary" type="submit">Change password</button>
+      <button class="primary wide-btn" type="submit">Change password</button>
       <p class="dialog-sub">Logs you out on your other devices.</p>
     </form>
     <form id="rc-form" class="acct-form" novalidate>
@@ -92,193 +109,162 @@
       <label class="field"><span>Current password</span><input id="rc-current" type="password" autocomplete="current-password" required></label>
       <p id="rc-msg" class="auth-error" role="alert"></p>
       <div id="rc-code" class="rc-code" hidden></div>
-      <button class="primary alt" type="submit" id="rc-submit">Create recovery code</button>
+      <button class="wide-btn" type="submit" id="rc-submit">Create recovery code</button>
     </form>
   </dialog>
 
   <dialog id="race-dialog" class="dialog">
     <div class="dialog-head">
       <h2>Race a friend</h2>
-      <button id="race-close" class="icon" aria-label="Close">✕</button>
+      <button id="race-close" class="icon" aria-label="Close"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <p class="dialog-sub">Everyone gets the same scramble. You see the others' times once you've finished yours.</p>
-    <button id="race-create" class="primary">New race</button>
+    <button id="race-create" class="primary wide-btn">New race</button>
     <p id="race-error" class="auth-error" role="alert"></p>
-    <ul id="race-list" class="race-list"></ul>
+    <ul id="race-list" class="list"></ul>
   </dialog>
 
   <dialog id="challenge-dialog" class="dialog">
     <div class="dialog-head">
       <h2 id="ch-title"></h2>
-      <button id="ch-close" class="icon" aria-label="Close">✕</button>
+      <button id="ch-close" class="icon" aria-label="Close"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <p class="dialog-sub" id="ch-sub"></p>
     <div id="ch-share" class="ch-share" hidden><code id="ch-link"></code><button id="ch-copy" type="button">Copy</button></div>
-    <ol id="ch-results" class="ch-results"></ol>
+    <ol id="ch-results" class="list"></ol>
     <p id="ch-error" class="auth-error" role="alert"></p>
-    <button id="ch-start" class="primary">Start solve</button>
-    <button id="ch-share-daily" class="primary alt" type="button">Share</button>
+    <button id="ch-start" class="primary wide-btn">Start solve</button>
+    <button id="ch-share-daily" class="wide-btn" type="button">Share</button>
   </dialog>
 
   <dialog id="profile-dialog" class="dialog wide">
     <div class="dialog-head">
-      <div class="profile-name"><span id="profile-avatar" class="avatar static"></span><h2 id="profile-user"></h2></div>
-      <button id="profile-close" class="icon" aria-label="Close">✕</button>
+      <div class="profile-name"><span id="profile-avatar" class="avatar"></span><h2 id="profile-user"></h2></div>
+      <button id="profile-close" class="icon" aria-label="Close"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <div class="seg small" id="profile-event">
+    <div class="seg" id="profile-event">
       <button type="button" data-event="333" aria-selected="true">3×3</button>
       <button type="button" data-event="bld" aria-selected="false">Blindfolded</button>
       <button type="button" data-event="cross" aria-selected="false">White cross</button>
       <button type="button" data-event="f2l" aria-selected="false">F2L</button>
       <button type="button" data-event="ollstep" aria-selected="false">OLL</button>
     </div>
-    <section id="profile-stats" class="stats"></section>
+    <section id="profile-stats"></section>
     <section id="profile-insights" class="insights"></section>
-    <ul id="profile-list" class="profile-list"></ul>
+    <ul id="profile-list" class="list"></ul>
+  </dialog>
+
+  <dialog id="solve-dialog" class="dialog">
+    <div class="dialog-head">
+      <h2 id="solve-time" class="big-time"></h2>
+      <button id="solve-close" class="icon" aria-label="Close"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="solve-info" class="solve-info"></div>
+    <div id="solve-scramble" class="moves"></div>
+    <div class="actions">
+      <button type="button" data-solve-pen="+2">+2</button>
+      <button type="button" data-solve-pen="DNF">DNF</button>
+      <button type="button" id="solve-use">Use this scramble</button>
+      <button type="button" id="solve-share">Share</button>
+      <button type="button" id="solve-delete" class="danger">Delete</button>
+    </div>
   </dialog>
 
   <main id="app">
     <section id="board" class="board">
-      <div class="board-head">
-        <div>
-          <h2 class="board-title">Leaderboard</h2>
-          <p class="board-sub">Everyone's best results. Click a name to see all their solves.</p>
-        </div>
-        <div class="seg small" id="board-event">
+      <h2 class="page-title">Leaderboard</h2>
+      <div class="toolbar">
+        <div class="seg" id="board-event">
           <button type="button" data-event="333" aria-selected="true">3×3</button>
           <button type="button" data-event="bld" aria-selected="false">Blindfolded</button>
           <button type="button" data-event="cross" aria-selected="false">White cross</button>
           <button type="button" data-event="f2l" aria-selected="false">F2L</button>
           <button type="button" data-event="ollstep" aria-selected="false">OLL</button>
         </div>
+        <div class="seg" id="board-cat"></div>
       </div>
-      <div class="pills" id="board-cat"></div>
-      <ol id="board-list" class="board-list"></ol>
+      <ol id="board-list" class="list"></ol>
     </section>
 
     <section id="notation" class="notation">
-      <h2 class="board-title">Move notation</h2>
-      <p class="board-sub">How to read scrambles and algorithms. Faces are named from your point of view while holding the cube.</p>
-      <div class="note-grid">
-        <div class="card"><h3>Faces</h3>
-          <ul>
-            <li><kbd>U</kbd><span>Up: the top face</span></li>
-            <li><kbd>D</kbd><span>Down: the bottom face</span></li>
-            <li><kbd>R</kbd><span>Right face</span></li>
-            <li><kbd>L</kbd><span>Left face</span></li>
-            <li><kbd>F</kbd><span>Front face</span></li>
-            <li><kbd>B</kbd><span>Back face</span></li>
-          </ul>
-          <p class="note">A letter alone is a quarter turn (90°) clockwise, looking directly at that face.</p>
-        </div>
-        <div class="card"><h3>Modifiers</h3>
-          <ul>
-            <li><kbd>R</kbd><span>Clockwise quarter turn</span></li>
-            <li><kbd>R'</kbd><span>Counter-clockwise quarter turn ("R prime")</span></li>
-            <li><kbd>R2</kbd><span>Half turn (180°), direction doesn't matter</span></li>
-          </ul>
-        </div>
-        <div class="card"><h3>Wide turns</h3>
-          <ul>
-            <li><kbd>Rw</kbd><span>Right two layers together (also written r)</span></li>
-            <li><kbd>Uw</kbd><span>Up two layers; same for Lw, Dw, Fw, Bw</span></li>
-            <li><kbd>3Rw</kbd><span>Right three layers (bigger cubes)</span></li>
-            <li><kbd>2R</kbd><span>Only the second layer from the right (bigger cubes)</span></li>
-          </ul>
-          <p class="note">A number in front says how many layers deep. Rw2 and Rw' work like R2 and R'.</p>
-        </div>
-        <div class="card"><h3>Slice moves</h3>
-          <ul>
-            <li><kbd>M</kbd><span>Middle slice, turns like L</span></li>
-            <li><kbd>E</kbd><span>Equator slice, turns like D</span></li>
-            <li><kbd>S</kbd><span>Standing slice, turns like F</span></li>
-          </ul>
-          <p class="note">These turn only the middle layer, so they apply to odd-sized cubes.</p>
-        </div>
-        <div class="card"><h3>Rotations</h3>
-          <ul>
-            <li><kbd>x</kbd><span>Rotate the whole cube like R</span></li>
-            <li><kbd>y</kbd><span>Rotate the whole cube like U</span></li>
-            <li><kbd>z</kbd><span>Rotate the whole cube like F</span></li>
-          </ul>
-          <p class="note">Only your grip changes, not the cube. x', y2 etc. work the same way.</p>
-        </div>
-        <div class="card"><h3>Example</h3>
-          <div class="alg moves">R U R' U'</div>
-          <p class="note">Turn R clockwise, U clockwise, R counter-clockwise, then U counter-clockwise.</p>
-        </div>
-      </div>
+      <h2 class="page-title">Notation</h2>
+      <p class="lede">A letter turns that face clockwise, as if you were looking straight at it.</p>
+      <div id="notation-groups"></div>
     </section>
 
-    <div id="challenges"class="challenges chrome only-333">
-      <button id="daily-btn" type="button" class="ch-btn daily"><span class="ch-ico" aria-hidden="true">☀</span><span><b>Daily scramble</b><small id="daily-sub">Same scramble for everyone today</small></span></button>
-      <button id="race-btn" type="button" class="ch-btn race"><span class="ch-ico" aria-hidden="true">⚔</span><span><b>Race a friend</b><small>Same scramble, see who's faster</small></span></button>
-    </div>
-    <div id="ch-banner" class="ch-banner" hidden><span id="ch-banner-text"></span><button id="ch-cancel" type="button">Cancel</button></div>
+    <div class="workspace">
+    <div class="play">
+    <div id="ch-banner" class="notice chrome" hidden><span id="ch-banner-text"></span><button id="ch-cancel" type="button">Cancel</button></div>
 
-    <section id="trainer" class="trainer only-train chrome">
-      <div class="trainer-head">
-        <div class="seg small" id="train-set">
-          <button type="button" data-set="wcross" aria-selected="false">White cross</button>
-          <button type="button" data-set="oll2" aria-selected="false">2-look OLL</button>
-          <button type="button" data-set="pll2" aria-selected="false">2-look PLL</button>
-          <button type="button" data-set="oll" aria-selected="false">OLL</button>
-          <button type="button" data-set="pll" aria-selected="true">PLL</button>
-        </div>
-        <div class="seg small only-2look" id="train-how" role="tablist" aria-label="Learn or drill">
-          <button type="button" data-how="learn" aria-selected="false">Learn</button>
-          <button type="button" data-how="drill" aria-selected="true">Drill</button>
-        </div>
-        <button id="train-pick" type="button" aria-expanded="false">Choose cases</button>
-        <button id="train-disguise" type="button" class="only-oll" aria-pressed="false" title="Build the setup from other algs, so it doesn't give the case away">Disguised setups</button>
-      </div>
-      <div id="train-cases" class="train-cases" hidden>
-        <div class="train-cases-head"><span id="train-count"></span><button id="train-all" type="button">All</button><button id="train-none" type="button">None</button><button id="train-slow" type="button">Slowest 5</button></div>
-        <div id="train-grid" class="train-grid"></div>
-      </div>
-      <p class="train-help cross-help">Scramble with white on top and green in front, then solve only the white cross. Solutions have white on the bottom: <b>z2</b> means turn the whole cube over sideways, keeping green in front. After a correct cross you don't need to solve the rest: turn white back to the top and do the next scramble. Something went wrong? Solve the whole cube and press <b>Start from solved</b>.</p>
-      <section id="learn" class="learn" aria-live="polite"></section>
-      <p class="train-help alg-help">Apply the setup to a solved cube (white top, green front), then solve the case like a normal solve. The solve line is the alg for this case, including the AUFs. Slower and new cases come up more often.<span class="disguise-help"> <b>Disguised setups</b> are built from other algs, so the setup doesn't give the case away. After the OLL the cube isn't solved yet: stop the timer once the top is yellow, then finish with the PLL on the solve line.</span></p>
-    </section>
-
-    <label class="size-pick only-333 chrome">
-      <span>Puzzle</span>
-      <select id="size-select" aria-label="Puzzle size">
+    <div class="toolbar chrome">
+      <select id="size-select" class="only-333" aria-label="Puzzle">
         <option value="222">2×2</option>
         <option value="333">3×3</option>
         <option value="444">4×4</option>
         <option value="555">5×5</option>
         <option value="666">6×6</option>
         <option value="777">7×7</option>
-        <option value="cross">3×3 · White cross</option>
-        <option value="f2l">3×3 · F2L</option>
-        <option value="ollstep">3×3 · OLL</option>
+        <option value="cross">3×3 white cross</option>
+        <option value="f2l">3×3 F2L</option>
+        <option value="ollstep">3×3 OLL</option>
       </select>
-    </label>
+      <div class="seg only-train" id="train-set">
+        <button type="button" data-set="wcross" aria-selected="false">White cross</button>
+        <button type="button" data-set="oll2" aria-selected="false">2-look OLL</button>
+        <button type="button" data-set="pll2" aria-selected="false">2-look PLL</button>
+        <button type="button" data-set="oll" aria-selected="false">OLL</button>
+        <button type="button" data-set="pll" aria-selected="true">PLL</button>
+      </div>
+      <div class="seg only-2look" id="train-how" role="tablist" aria-label="Learn or drill">
+        <button type="button" data-how="learn" aria-selected="false">Learn</button>
+        <button type="button" data-how="drill" aria-selected="true">Drill</button>
+      </div>
+      <button id="train-pick" class="only-train" type="button" aria-expanded="false">Choose cases</button>
+      <button id="train-disguise" type="button" class="only-oll" aria-pressed="false" title="Build the setup from other algs, so it doesn't give the case away">Disguised setups</button>
+      <div class="scr-btns">
+        <label class="switch" title="15 seconds to look at the cube before the timer starts">
+          <input type="checkbox" id="inspection">
+          <span class="track"><span class="knob"></span></span>
+          <span class="label">Inspection</span>
+        </label>
+        <button id="cross-restart" type="button" title="Made a mistake? Solve your cube and follow this scramble from the start">Start from solved</button>
+        <button id="new-scramble" type="button">New scramble</button>
+      </div>
+    </div>
+
+    <section id="trainer" class="trainer only-train chrome">
+      <div id="train-cases" class="train-cases" hidden>
+        <div class="toolbar"><span id="train-count"></span><button id="train-all" type="button">All</button><button id="train-none" type="button">None</button><button id="train-slow" type="button">Slowest 5</button></div>
+        <div id="train-grid" class="case-grid"></div>
+      </div>
+      <details class="help cross-help"><summary>How to use the cross trainer</summary>
+        <p>Scramble with white on top and green in front, then solve only the white cross. Solutions have white on the bottom: <b>z2</b> means turn the whole cube over sideways, keeping green in front.</p>
+        <p>After a correct cross, turn white back to the top and do the next scramble. If something went wrong, solve the whole cube and press <b>Start from solved</b>.</p></details>
+      <section id="learn" class="learn" aria-live="polite"></section>
+      <details class="help alg-help"><summary>How to use the trainer</summary>
+        <p>Apply the setup to a solved cube (white top, green front), then solve the case. The solve line shows the moves, including the U turns before and after. Slow and new cases come up more often.</p>
+        <p class="disguise-help"><b>Disguised setups</b> are built from other algs, so they don't give the case away. Stop the timer once the top is yellow, then finish with the PLL on the solve line.</p></details>
+    </section>
 
     <div id="scramble" class="chrome moves" aria-live="polite"></div>
-    <div class="scr-btns chrome">
-      <button id="new-scramble" type="button" title="Generate a new scramble">↻ New scramble</button>
-      <button id="cross-restart" type="button" title="Made a mistake? Solve your cube and follow this scramble from the start">↺ Start from solved</button>
-    </div>
     <div id="train-sol" class="train-sol only-train chrome moves"></div>
 
     <div class="stage">
       <div id="timer" tabindex="0" role="timer" aria-label="Timer">0.00</div>
-      <div class="stage-foot">
-        <div id="hint" class="chrome"><span class="desk">Hold <kbd>space</kbd> or touch &amp; hold</span><span class="mob">Touch &amp; hold</span> until green, release to start<span class="only-bld"> · press once to end memo, again to stop. You can type letters during memo; <kbd>Enter</kbd> ends it</span></div>
-        <label class="switch chrome">
-          <input type="checkbox" id="inspection">
-          <span class="track"><span class="knob"></span></span>
-          <span class="label">15s inspection</span>
-        </label>
+      <div id="split" class="split only-bld"></div>
+      <div class="stage-foot chrome">
+        <div id="hint"><span class="desk">Hold <kbd>space</kbd> until green, then release to start.</span><span class="mob">Touch and hold until green, then release to start.</span><span class="only-bld"> Press once to end memo and again to stop.</span></div>
+        <div id="last-actions" class="actions" hidden>
+          <button type="button" data-last="+2">+2</button>
+          <button type="button" data-last="DNF">DNF</button>
+          <button type="button" data-last="delete" class="danger">Delete</button>
+        </div>
       </div>
-      <div id="split" class="split"></div>
     </div>
 
     <section id="bld" class="bld only-bld chrome">
-      <div class="card memo">
-        <div class="card-head">
+      <div class="group memo">
+        <div class="group-head">
           <h2>Memo</h2>
           <button id="memo-clear">Clear</button>
         </div>
@@ -299,27 +285,27 @@
         </div>
         <p id="memo-result" class="memo-result" hidden></p>
       </div>
-      <div class="card parity" id="parity-card">
-        <div class="card-head">
+      <div class="group parity" id="parity-card">
+        <div class="group-head">
           <h2>Parity algorithm</h2>
           <span id="parity-state" class="badge"></span>
         </div>
         <div class="alg moves" id="parity-alg"></div>
         <p class="note">Needed when you have an odd number of targets. Do it after the edges, before the corners.</p>
       </div>
-      <div class="card algs">
-        <div class="card-head">
+      <div class="group algs">
+        <div class="group-head">
           <h2>Swap algorithms</h2>
         </div>
         <div class="alg-row edges">
           <span class="tag">Edges</span>
           <div class="alg moves" id="edge-alg"></div>
-          <p class="note">T-perm. Swaps buffer (UR) with target (UL); set up the target to UL, run it, undo setup.</p>
+          <p class="note">T-perm: swaps buffer (UR) with target (UL); set up the target to UL, run it, undo setup.</p>
         </div>
         <div class="alg-row corners">
           <span class="tag">Corners</span>
           <div class="alg moves" id="corner-alg"></div>
-          <p class="note">Modified Y-perm. Swaps buffer (ULB) with target (RDF). Read the buffer's left sticker (E) and set the target up to the D sticker of DFR (V), run it, undo setup.</p>
+          <p class="note">Modified Y-perm: swaps buffer (ULB) with target (RDF). Read the buffer's left sticker (E) and set the target up to the D sticker of DFR (V), run it, undo setup.</p>
         </div>
       </div>
     </section>
@@ -327,19 +313,28 @@
     <section id="train-last" class="train-last only-train chrome" hidden></section>
     <section id="train-stats" class="train-stats only-train chrome"></section>
 
-    <section id="stats" class="stats chrome no-train"></section>
+    <section id="stats" class="chrome no-train"></section>
     <section id="insights" class="insights chrome no-train"></section>
     <section id="sessions" class="sessions chrome no-train"></section>
+    </div>
 
-    <section class="solves chrome">
-      <div class="solves-head">
-        <h2>Solves</h2>
-        <select id="solve-sort" aria-label="Sort solves"><option value="newest">Newest first</option><option value="fastest">Fastest first</option></select>
+    <aside class="side">
+      <div id="challenges" class="list chrome only-333">
+        <button id="daily-btn" type="button" class="row"><span class="row-main"><span class="row-title">Daily scramble</span><span class="row-sub" id="daily-sub">Same scramble for everyone today</span></span><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button id="race-btn" type="button" class="row"><span class="row-main"><span class="row-title">Race a friend</span><span class="row-sub">Same scramble, fastest time wins</span></span><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
       </div>
-      <p class="guest-note guest-only">Not logged in: these solves are gone when you close the page. <button type="button" class="link inline" data-login="login">Log in</button> or <button type="button" class="link inline" data-login="register">sign up</button> and they'll be saved to your account.</p>
-      <ul id="list"></ul>
-    </section>
+      <section class="solves chrome">
+        <div class="group-head">
+          <h2>Solves</h2>
+          <select id="solve-sort" aria-label="Sort solves"><option value="newest">Newest first</option><option value="fastest">Fastest first</option></select>
+        </div>
+        <p class="note guest-only"><button type="button" class="link" data-login="login">Log in</button> or <button type="button" class="link" data-login="register">sign up</button> to use your solves on every device.</p>
+        <ul id="list" class="list"></ul>
+      </section>
+    </aside>
+    </div>
   </main>
+  <script src="ui.js"></script>
   <script src="cube.js"></script>
   <script src="algs.js"></script>
   <script src="app.js"></script>

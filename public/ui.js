@@ -12,7 +12,10 @@ const UI = (() => {
     last: '<path d="M18 6v12M6 6l6 6-6 6"/>',
   };
   const icon = (name) => `<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
-  const avatar = (name) => `<span class="avatar">${name[0].toUpperCase()}</span>`;
+  // Everyone keeps the same sticker colour on every screen
+  const tone = (name) => 'tone-' + 'rogby'[[...name.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) % 5];
+  const avatar = (name) => `<span class="avatar ${tone(name)}">${name[0].toUpperCase()}</span>`;
+  const setAvatar = (el, name) => { el.className = `avatar ${tone(name)}`; el.textContent = name[0].toUpperCase(); };
   const badge = (text, tone = '') => `<span class="badge ${tone}">${text}</span>`;
   const empty = (text) => `<li class="empty">${text}</li>`;
   // items: [label, value, tooltip]
@@ -25,5 +28,5 @@ const UI = (() => {
       <span class="row-main"><span class="row-title">${title}</span>${sub ? `<span class="row-sub">${sub}</span>` : ''}</span>
       ${end ? `<span class="row-end">${end}</span>` : ''}${attrs ? icon('chevron') : ''}</${tag}>`;
   }
-  return { icon, avatar, badge, empty, metrics, row };
+  return { icon, avatar, setAvatar, badge, empty, metrics, row };
 })();

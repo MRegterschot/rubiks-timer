@@ -250,7 +250,10 @@ function statsHtml(list, m) {
        ['ao100', f(avgOf(100, list))], ['Mean', f(mean)], ['Median', f(median)]];
   return UI.metrics(items);
 }
-function renderStats() { $('stats').innerHTML = solves.length ? statsHtml(solves, mode) : ''; }
+function renderStats() {
+  const chron = solves.slice().reverse();
+  $('stats').innerHTML = chron.length ? statsHtml(solves, mode) + insightTiles(mode, chron, series(chron, mode)) : '';
+}
 
 // ---------- insights (charts) ----------
 const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -442,7 +445,7 @@ function renderInsights(root, list, m) {
   const chron = list.slice().reverse();
   const s = series(chron, m);
   const wide = (root.clientWidth || root.parentElement.clientWidth) >= 640; // an empty root is hidden
-  root.innerHTML = `${insightTiles(m, chron, s)}
+  root.innerHTML = `${root.id === 'insights' ? '' : insightTiles(m, chron, s) /* the timer page has these in its stats card */}
     <div class="group ins-chart"><div class="group-head"><h2>Progression</h2><button type="button" class="zoom-reset"${root._win ? '' : ' hidden'}>Reset zoom</button>${legend([['var(--dim)', 'solve', 'dt'], ['var(--accent)', s.label], ['var(--warn)', 'PB']])}</div><div class="plot" data-k="prog"></div></div>
     <div class="ins-grid${wide ? ' two' : ''}">
       <div class="group ins-chart"><div class="group-head"><h2>${m === 'bld' ? 'Memo and execution' : 'Distribution'}</h2>${m === 'bld' ? legend([['var(--accent)', 'memo', 'sq'], ['var(--good)', 'exec', 'sq'], ['var(--dim)', 'faded is DNF', 'sq dim']]) : ''}</div><div class="plot" data-k="${m === 'bld' ? 'memo' : 'hist'}"></div></div>
@@ -928,6 +931,7 @@ function renderLearn() {
   }).join('');
   const sets = scopeSets();
   root.innerHTML = `
+    <div class="card ln-head">
     <div class="seg ln-scope" role="tablist" aria-label="What to learn">
       <button type="button" data-scope="one" aria-selected="${!learnBoth}">Only 2-look ${SET_SHORT[mode]}</button>
       <button type="button" data-scope="both" aria-selected="${learnBoth}">OLL + PLL mixed</button>
@@ -946,14 +950,15 @@ function renderLearn() {
       <p>At most ${MAX_LEARNING} cases are being learned at once: a new case is only added once one of them is learned. Mistakes send a case back a step, which is how it's meant to work.
         ${learnBoth ? 'OLL and PLL cases take turns; progress is shared with the OLL-only and PLL-only sessions.' : ''}</p>
     </details>
-    <div class="group ln-step">
+    </div>
+    <div class="group card ln-step">
       <h3><i>1</i>Set up the case</h3>
       <p>Hold your <b>solved</b> cube with <b>yellow on top</b> and <b>green in front</b>, then turn:</p>
       <div class="alg moves">${chips(lesson.setup)}</div>
       <p class="note">Tap a move to see the cube after it. Cube messed up? Solve it and set up again.</p>
     </div>
-    <div class="group ln-step">${step}</div>
-    <div class="group ln-map">
+    <div class="group card ln-step">${step}</div>
+    <div class="group card ln-map">
       <div class="group-head"><h2>Your cases</h2><button type="button" data-ln="reset">Start over</button></div>
       ${sets.map((s) => `${learnBoth ? `<h3 class="ln-map-set">2-look ${SET_SHORT[s]}</h3>` : ''}<div class="case-grid">${mapOf(s)}</div>`).join('')}
       <p class="note">Tap a case to practise it next.</p>
@@ -1259,9 +1264,9 @@ function renderMemo() {
   const card = $('parity-card'), badge = $('parity-state'), check = $('memo-check');
   check.textContent = '';
   check.className = 'memo-check';
-  if (!e && !c) { card.className = 'group parity'; badge.hidden = true; return; }
+  if (!e && !c) { card.className = 'group card parity'; badge.hidden = true; return; }
   const odd = (e || c) % 2 === 1;
-  card.className = 'group parity ' + (odd ? 'needed' : '');
+  card.className = 'group card parity ' + (odd ? 'needed' : '');
   badge.hidden = !odd;
   badge.textContent = odd ? 'Needed' : '';
   if (e && c && e % 2 !== c % 2) {
@@ -2074,8 +2079,8 @@ const NOTATION = [
 ];
 function renderNotation() {
   const tile = ([m, text]) => `<li>${Cube.cubeSvg(Cube.solved(), { size: 104, move: m, back: 'DBL'.includes(m) })}<b class="move" data-f="${faceOf(m)}">${m}</b><span>${text}</span></li>`;
-  $('notation-groups').innerHTML = NOTATION.map(([name, moves]) => `<section class="group"><h2>${name}</h2><ul class="move-grid">${moves.map(tile).join('')}</ul></section>`).join('')
-    + '<section class="group"><h2>Bigger cubes</h2><p><b>3Rw</b> turns the right three layers. <b>2R</b> turns only the second layer from the right.</p></section>';
+  $('notation-groups').innerHTML = NOTATION.map(([name, moves]) => `<section class="group card"><h2>${name}</h2><ul class="move-grid">${moves.map(tile).join('')}</ul></section>`).join('')
+    + '<section class="group card"><h2>Bigger cubes</h2><p><b>3Rw</b> turns the right three layers. <b>2R</b> turns only the second layer from the right.</p></section>';
 }
 function showNotation() {
   if (!$('notation-groups').children.length) renderNotation();

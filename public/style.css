@@ -285,12 +285,17 @@ body[data-mode="notation"] #app > :not(#notation) { display: none; }
 body:not([data-mode="notation"]) #notation { display: none; }
 body[data-mode="notation"] .tabs button[aria-selected="true"] { color: var(--y); }
 .notation { padding-top: 18px; animation: pop .35s backwards; }
-.note-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 16px; }
+.note-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.note-faces { grid-column: 1 / -1; }
 .note-grid h3 { margin: 0 0 10px; }
-.note-grid ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.note-grid li { display: flex; align-items: baseline; gap: 12px; }
-.note-grid li kbd { min-width: 3.2rem; text-align: center; font: 700 1rem var(--mono); }
-.note-grid li span { color: var(--dim); font-size: .9rem; }
+.note-grid ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.note-faces ul { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.note-grid li { flex-direction: column; gap: 8px; padding: 12px 8px; text-align: center; }
+.note-grid li kbd { min-width: 3.2rem; text-align: center; font: 700 1rem var(--mono); border-bottom-color: var(--c, var(--line)); }
+.note-grid li span { color: var(--dim); font-size: .84rem; line-height: 1.35; }
+.note-grid kbd[data-f="U"] { --c: var(--w); } .note-grid kbd[data-f="D"] { --c: var(--y); } .note-grid kbd[data-f="F"] { --c: var(--g); }
+.note-grid kbd[data-f="B"] { --c: var(--b); } .note-grid kbd[data-f="R"] { --c: var(--r); } .note-grid kbd[data-f="L"] { --c: var(--o); }
+.note-grid .note-text ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* Leaderboard */
 body[data-mode="board"] #app > :not(#board) { display: none; }
@@ -541,6 +546,8 @@ li .sub .case-name { color: var(--o); }
 .ll { display: block; flex: none; }
 
 @media (max-width: 760px) {
+  .note-grid { grid-template-columns: minmax(0, 1fr); }
+  .note-faces ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sess-cur { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cr-best { display: none; }
   .stats { grid-template-columns: repeat(3, 1fr); }
@@ -564,6 +571,10 @@ li .sub .case-name { color: var(--o); }
   .tabs { grid-row: 2; grid-column: 1 / -1; } .tabs button { flex: 1 0 auto; padding: 7px 8px; }
 }
 @media (max-width: 480px) {
+  /* Longer texts sit beside the cube; the faces stay a grid */
+  .note-grid .card:not(.note-faces) ul { grid-template-columns: minmax(0, 1fr); }
+  .note-grid .card:not(.note-faces) li { flex-direction: row; gap: 12px; text-align: left; }
+  .note-grid .card:not(.note-faces) li svg { width: 76px; }
   .challenges { grid-template-columns: 1fr; }
   #train-set button { padding: 7px; }
   .ch-banner { font-size: .78rem; }

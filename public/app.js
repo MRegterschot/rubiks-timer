@@ -2025,7 +2025,16 @@ let boardCat = 'single';
 let boardRows = [];
 const segSelect = (id, attr, val) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-selected', String(b.dataset[attr] === val)));
 
+// A cube with an arrow next to every move; the bigger cube moves can't be drawn on a 3×3
+function drawNotation() {
+  for (const li of document.querySelectorAll('.note-grid .card:not(.note-text) li')) {
+    const key = li.querySelector('kbd'), move = key.textContent;
+    key.dataset.f = move[0];
+    li.insertAdjacentHTML('afterbegin', Cube.cubeSvg(Cube.solved(), { size: 104, move, back: 'DBL'.includes(move) }));
+  }
+}
 function showNotation() {
+  if (!document.querySelector('.note-grid svg')) drawNotation();
   document.body.dataset.mode = 'notation';
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === 'notation')));
   history.replaceState(null, '', '#notation');

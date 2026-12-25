@@ -1336,7 +1336,7 @@ function pinTimer(on) {
     timerEl.scrollIntoView({ block: 'center' });
     const r = stage.getBoundingClientRect();
     stageSpacer.style.height = `${r.height}px`;
-    Object.assign(stage.style, { left: `${r.left}px`, width: `${r.width}px`, top: `calc(50% - ${timerEl.offsetTop + timerEl.offsetHeight / 2}px)` });
+    Object.assign(stage.style, { left: `calc(50vw - ${r.width / 2}px)`, width: `${r.width}px`, top: `calc(50% - ${timerEl.offsetTop + timerEl.offsetHeight / 2}px)` });
     stage.before(stageSpacer);
   } else {
     stageSpacer.remove();

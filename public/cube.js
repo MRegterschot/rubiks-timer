@@ -214,7 +214,7 @@ const Cube = (() => {
   // The same solved cube held with yellow on top and green in front (turned over sideways): red and orange swap too
   const YELLOW_TOP = { U: 'var(--y)', D: 'var(--w)', F: 'var(--g)', B: 'var(--b)', R: 'var(--o)', L: 'var(--r)' };
   const at = (f, r, c) => FACES.indexOf(f) * 9 + r * 3 + c;
-  const GREY = '#4a4f58';
+  const GREY = '#2a2e3a';
   // Top view of the U layer plus side stickers. Styles: pll (all colours), oll (top colour only),
   // eo / cp (2-look first steps: like oll / pll but corners / edges greyed out). yellowTop colours the sides as
   // they are with yellow on top.

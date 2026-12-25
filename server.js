@@ -18,7 +18,7 @@ const MAX_RACES_PER_DAY = 50;
 // Version asset URLs by content hash so Cloudflare/browser caches never serve stale CSS/JS
 const hashOf = (f) => createHash('sha256').update(readFileSync(join(PUBLIC_DIR, f))).digest('hex').slice(0, 10);
 const INDEX_HTML = Buffer.from(readFileSync(join(PUBLIC_DIR, 'index.html'), 'utf8')
-  .replace(/(href|src)="(style\.css|app\.js|ui\.js|cube\.js|algs\.js)"/g, (_, attr, f) => `${attr}="${f}?v=${hashOf(f)}"`));
+  .replace(/(href|src)="(style\.css|app\.js|cube\.js|algs\.js)"/g, (_, attr, f) => `${attr}="${f}?v=${hashOf(f)}"`));
 
 mkdirSync(dirname(DB_PATH), { recursive: true });
 const db = new DatabaseSync(DB_PATH);

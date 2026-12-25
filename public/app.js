@@ -50,10 +50,9 @@ function fmt(ms) {
 const eff = (s) => (s.penalty === 'DNF' ? null : s.time_ms + (s.penalty === '+2' ? 2000 : 0));
 const fmtSolve = (s) => (s.penalty === 'DNF' ? 'DNF' : fmt(eff(s)) + (s.penalty === '+2' ? '+' : ''));
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const chips = (alg) => alg.split(' ').map((m) => {
-  const face = (m.match(/[A-Za-z]/) || [''])[0];
-  return `<span data-f="${esc(face)}" tabindex="0" title="Show the cube after this move">${esc(m)}</span>`;
-}).join('');
+const faceOf = (m) => (m.match(/[A-Za-z]/) || [''])[0];
+const chips = (alg) => alg.split(' ').map((m) =>
+  `<span data-f="${esc(faceOf(m))}" tabindex="0" title="Show the cube after this move">${esc(m)}</span>`).join('');
 
 // ---------- scramble ----------
 function genScramble() {
@@ -245,9 +244,9 @@ function statsHtml(list, m) {
   const median = medianOf(valid);
   const f = (v) => (v === null ? '-' : v === 'DNF' ? 'DNF' : fmt(v));
   const items = m === 'bld'
-    ? [['Best', f(best)], ['mo3', f(meanOf(3, list))], ['ao5', f(avgOf(5, list))],
+    ? [['Best', `<span class="best">${f(best)}</span>`], ['mo3', f(meanOf(3, list))], ['ao5', f(avgOf(5, list))],
        ['Success', list.length ? `${valid.length}/${list.length}` : '-'], ['Mean', f(mean)], ['Median', f(median)]]
-    : [['Best', f(best)], ['ao5', f(avgOf(5, list))], ['ao12', f(avgOf(12, list))],
+    : [['Best', `<span class="best">${f(best)}</span>`], ['ao5', f(avgOf(5, list))], ['ao12', f(avgOf(12, list))],
        ['ao100', f(avgOf(100, list))], ['Mean', f(mean)], ['Median', f(median)]];
   return UI.metrics(items);
 }
@@ -1726,7 +1725,7 @@ function signedIn(user) {
   localStorage.setItem('me', JSON.stringify(user));
   document.body.dataset.auth = 'in';
   $('who').textContent = user.username;
-  $('user-btn').textContent = user.username[0].toUpperCase();
+  UI.setAvatar($('user-btn'), user.username);
   $('auth-pass').value = '';
   $('auth-code').value = '';
   setMode(PAGES.includes(modeFromHash()) ? modeFromHash() : mode);
@@ -2074,7 +2073,7 @@ const NOTATION = [
   ['Whole cube', [['x', 'Turns like R'], ['y', 'Turns like U'], ['z', 'Turns like F']]],
 ];
 function renderNotation() {
-  const tile = ([m, text]) => `<li>${Cube.cubeSvg(Cube.solved(), { size: 104, move: m, back: 'DBL'.includes(m) })}<b>${m}</b><span>${text}</span></li>`;
+  const tile = ([m, text]) => `<li>${Cube.cubeSvg(Cube.solved(), { size: 104, move: m, back: 'DBL'.includes(m) })}<b class="move" data-f="${faceOf(m)}">${m}</b><span>${text}</span></li>`;
   $('notation-groups').innerHTML = NOTATION.map(([name, moves]) => `<section class="group"><h2>${name}</h2><ul class="move-grid">${moves.map(tile).join('')}</ul></section>`).join('')
     + '<section class="group"><h2>Bigger cubes</h2><p><b>3Rw</b> turns the right three layers. <b>2R</b> turns only the second layer from the right.</p></section>';
 }
@@ -2143,7 +2142,7 @@ let profileUser = '';
 async function openProfile(username, ev) {
   profileUser = username;
   $('profile-user').textContent = username;
-  $('profile-avatar').textContent = username[0].toUpperCase();
+  UI.setAvatar($('profile-avatar'), username);
   if (!$('profile-dialog').open) $('profile-dialog').showModal();
   segSelect('profile-event', 'event', ev);
   $('profile-list').innerHTML = '';

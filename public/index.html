@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111315">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16191c">
   <title>Cube Timer</title>
   <script>
     // Runs before the first paint, so a chosen theme doesn't flash
@@ -12,7 +12,7 @@
       const root = document.documentElement, fixed = theme === 'light' || theme === 'dark';
       if (fixed) root.dataset.theme = theme; else delete root.dataset.theme;
       document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
-        m.content = (fixed ? theme === 'dark' : m.media.includes('dark')) ? '#111315' : '#ffffff';
+        m.content = (fixed ? theme === 'dark' : m.media.includes('dark')) ? '#16191c' : '#ffffff';
       });
     }
     try { applyTheme(localStorage.getItem('theme')); } catch { /* storage blocked: follow the system */ }
@@ -62,7 +62,7 @@
   </header>
 
   <section id="auth" class="auth">
-    <form id="auth-form" class="auth-card" novalidate>
+    <form id="auth-form" class="auth-card card" novalidate>
       <div class="logo big" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <h2>Save your solves to an account</h2>
       <p id="auth-reason" class="notice" hidden></p>
@@ -171,7 +171,7 @@
   </dialog>
 
   <main id="app">
-    <section id="board" class="board">
+    <section id="board" class="board card">
       <h2 class="page-title">Leaderboard</h2>
       <div class="toolbar">
         <div class="seg" id="board-event">
@@ -196,6 +196,7 @@
     <div class="play">
     <div id="ch-banner" class="notice chrome" hidden><span id="ch-banner-text"></span><button id="ch-cancel" type="button">Cancel</button></div>
 
+    <div class="card setup chrome">
     <div class="toolbar chrome">
       <select id="size-select" class="only-333" aria-label="Puzzle">
         <option value="222">2×2</option>
@@ -240,7 +241,6 @@
       <details class="help cross-help"><summary>How to use the cross trainer</summary>
         <p>Scramble with white on top and green in front, then solve only the white cross. Solutions have white on the bottom: <b>z2</b> means turn the whole cube over sideways, keeping green in front.</p>
         <p>After a correct cross, turn white back to the top and do the next scramble. If something went wrong, solve the whole cube and press <b>Start from solved</b>.</p></details>
-      <section id="learn" class="learn" aria-live="polite"></section>
       <details class="help alg-help"><summary>How to use the trainer</summary>
         <p>Apply the setup to a solved cube (white top, green front), then solve the case. The solve line shows the moves, including the U turns before and after. Slow and new cases come up more often.</p>
         <p class="disguise-help"><b>Disguised setups</b> are built from other algs, so they don't give the case away. Stop the timer once the top is yellow, then finish with the PLL on the solve line.</p></details>
@@ -248,6 +248,8 @@
 
     <div id="scramble" class="chrome moves" aria-live="polite"></div>
     <div id="train-sol" class="train-sol only-train chrome moves"></div>
+    </div>
+    <section id="learn" class="learn chrome" aria-live="polite"></section>
 
     <div class="stage">
       <div id="timer" tabindex="0" role="timer" aria-label="Timer">0.00</div>
@@ -263,7 +265,7 @@
     </div>
 
     <section id="bld" class="bld only-bld chrome">
-      <div class="group memo">
+      <div class="group card memo">
         <div class="group-head">
           <h2>Memo</h2>
           <button id="memo-clear">Clear</button>
@@ -285,7 +287,7 @@
         </div>
         <p id="memo-result" class="memo-result" hidden></p>
       </div>
-      <div class="group parity" id="parity-card">
+      <div class="group card parity" id="parity-card">
         <div class="group-head">
           <h2>Parity algorithm</h2>
           <span id="parity-state" class="badge"></span>
@@ -293,7 +295,7 @@
         <div class="alg moves" id="parity-alg"></div>
         <p class="note">Needed when you have an odd number of targets. Do it after the edges, before the corners.</p>
       </div>
-      <div class="group algs">
+      <div class="group card algs">
         <div class="group-head">
           <h2>Swap algorithms</h2>
         </div>
@@ -310,20 +312,20 @@
       </div>
     </section>
 
-    <section id="train-last" class="train-last only-train chrome" hidden></section>
-    <section id="train-stats" class="train-stats only-train chrome"></section>
+    <section id="train-last" class="train-last card only-train chrome" hidden></section>
+    <section id="train-stats" class="train-stats card only-train chrome"></section>
 
-    <section id="stats" class="chrome no-train"></section>
+    <section id="stats" class="card chrome no-train"></section>
     <section id="insights" class="insights chrome no-train"></section>
-    <section id="sessions" class="sessions chrome no-train"></section>
+    <section id="sessions" class="sessions card chrome no-train"></section>
     </div>
 
     <aside class="side">
-      <div id="challenges" class="list chrome only-333">
+      <div id="challenges" class="list card chrome only-333">
         <button id="daily-btn" type="button" class="row"><span class="row-main"><span class="row-title">Daily scramble</span><span class="row-sub" id="daily-sub">Same scramble for everyone today</span></span><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         <button id="race-btn" type="button" class="row"><span class="row-main"><span class="row-title">Race a friend</span><span class="row-sub">Same scramble, fastest time wins</span></span><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
       </div>
-      <section class="solves chrome">
+      <section class="solves card chrome">
         <div class="group-head">
           <h2>Solves</h2>
           <select id="solve-sort" aria-label="Sort solves"><option value="newest">Newest first</option><option value="fastest">Fastest first</option></select>

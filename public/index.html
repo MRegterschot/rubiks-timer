@@ -160,16 +160,16 @@
       <h2 class="board-title">Move notation</h2>
       <p class="board-sub">How to read scrambles and algorithms. Faces are named from your point of view while holding the cube.</p>
       <div class="note-grid">
-        <div class="card"><h3>Faces</h3>
+        <div class="card note-faces"><h3>Faces</h3>
           <ul>
             <li><kbd>U</kbd><span>Up: the top face</span></li>
-            <li><kbd>D</kbd><span>Down: the bottom face</span></li>
-            <li><kbd>R</kbd><span>Right face</span></li>
-            <li><kbd>L</kbd><span>Left face</span></li>
             <li><kbd>F</kbd><span>Front face</span></li>
+            <li><kbd>R</kbd><span>Right face</span></li>
+            <li><kbd>D</kbd><span>Down: the bottom face</span></li>
             <li><kbd>B</kbd><span>Back face</span></li>
+            <li><kbd>L</kbd><span>Left face</span></li>
           </ul>
-          <p class="note">A letter alone is a quarter turn (90°) clockwise, looking directly at that face.</p>
+          <p class="note">A letter alone is a quarter turn (90°) clockwise, looking directly at that face. D, B and L are shown from behind and below.</p>
         </div>
         <div class="card"><h3>Modifiers</h3>
           <ul>
@@ -181,11 +181,10 @@
         <div class="card"><h3>Wide turns</h3>
           <ul>
             <li><kbd>Rw</kbd><span>Right two layers together (also written r)</span></li>
-            <li><kbd>Uw</kbd><span>Up two layers; same for Lw, Dw, Fw, Bw</span></li>
-            <li><kbd>3Rw</kbd><span>Right three layers (bigger cubes)</span></li>
-            <li><kbd>2R</kbd><span>Only the second layer from the right (bigger cubes)</span></li>
+            <li><kbd>Uw</kbd><span>Top two layers together</span></li>
+            <li><kbd>Fw</kbd><span>Front two layers together</span></li>
           </ul>
-          <p class="note">A number in front says how many layers deep. Rw2 and Rw' work like R2 and R'.</p>
+          <p class="note">Lw, Dw and Bw work the same way. Rw2 and Rw' work like R2 and R'.</p>
         </div>
         <div class="card"><h3>Slice moves</h3>
           <ul>
@@ -203,8 +202,15 @@
           </ul>
           <p class="note">Only your grip changes, not the cube. x', y2 etc. work the same way.</p>
         </div>
+        <div class="card note-text"><h3>Bigger cubes</h3>
+          <ul>
+            <li><kbd>3Rw</kbd><span>Right three layers</span></li>
+            <li><kbd>2R</kbd><span>Only the second layer from the right</span></li>
+          </ul>
+          <p class="note">A number in front says how many layers deep.</p>
+        </div>
         <div class="card"><h3>Example</h3>
-          <div class="alg moves">R U R' U'</div>
+          <div class="alg"><span data-f="R">R</span><span data-f="U">U</span><span data-f="R">R'</span><span data-f="U">U'</span></div>
           <p class="note">Turn R clockwise, U clockwise, R counter-clockwise, then U counter-clockwise.</p>
         </div>
       </div>
